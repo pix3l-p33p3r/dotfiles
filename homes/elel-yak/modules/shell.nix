@@ -51,6 +51,8 @@ in
     // bin "nix-setup" (bootstrap + "/nix-setup")
     // bin "goinfre-heal" (bootstrap + "/goinfre-heal")
     // bin "nixgl-run" ./nixgl-run.sh
+    // bin "gpu-run" ./gpu-run.sh
+    // bin "mpv" ./mpv-launcher.sh
     // bin "kitty" ./kitty-launcher.sh
     // bin "kitten" ./kitten-launcher.sh
     // bin "cursor" ./cursor-launcher.sh

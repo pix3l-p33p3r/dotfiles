@@ -6,6 +6,8 @@ let
   flags = [
     "--no-sandbox"
     "--ignore-gpu-blocklist"
+    "--enable-gpu-rasterization"
+    "--enable-zero-copy"
   ];
   codexDesktopWrapped = pkgs.symlinkJoin {
     name = "codex-desktop";

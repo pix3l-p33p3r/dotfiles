@@ -26,6 +26,8 @@ let
     flags=(
       --no-sandbox
       --ignore-gpu-blocklist
+      --enable-gpu-rasterization
+      --enable-zero-copy
       --enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,VaapiIgnoreDriverChecks
     )
     # nixGLIntel supplies Nix Mesa for OpenGL. Its LIBVA path lists Mesa's
@@ -35,8 +37,12 @@ let
     if [[ -n "''${NIX_USER_CHROOT:-}" && -x "$bin" ]]; then
       ihd_dri=$(grep -o '/nix/store/[^:]*intel-media-driver-[^:]*' \
         "$HOME/.nix-profile/bin/nixGLIntel" | head -1)
+      mesa_dir=$(grep -o '/nix/store/[^:]*-mesa-[^:/]*' \
+        "$HOME/.nix-profile/bin/nixGLIntel" | head -1)
+      vk_icds="$mesa_dir/share/vulkan/icd.d/radeon_icd.x86_64.json:$mesa_dir/share/vulkan/icd.d/intel_icd.x86_64.json"
       exec "$HOME/.nix-profile/bin/nixGLIntel" \
         /usr/bin/env LIBVA_DRIVER_NAME=iHD LIBVA_DRIVERS_PATH="$ihd_dri" \
+        VK_DRIVER_FILES="$vk_icds" VK_ICD_FILENAMES="$vk_icds" \
         "$bin" "''${flags[@]}" "$@"
     fi
     # Re-enter only from outside: inside with a missing profile binary this
@@ -228,6 +234,11 @@ in
     done
     run rm -f "$HOME/.local/share/icons/hicolor/icon-theme.cache"
   '';
+
+  dconf.settings."org/gnome/shell/extensions/dash-to-dock" = {
+    dock-position = "RIGHT";
+    dock-fixed = false;
+  };
 
   dconf.settings."org/gnome/shell".favorite-apps = [
     "kitty.desktop"

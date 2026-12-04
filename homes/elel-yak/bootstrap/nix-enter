@@ -31,6 +31,9 @@ run_inside() {
     "/nix/tmp/codex-daemon-${UID:-$(id -u)}" \
     "/tmp/codex-daemon-${UID:-$(id -u)}" 2>/dev/null || true
   if [[ $# -eq 0 ]]; then
+    if [[ -x "$HOME/.nix-profile/bin/zsh" ]]; then
+      export SHELL="$HOME/.nix-profile/bin/zsh"
+    fi
     exec "${SHELL:-zsh}" -l
   fi
   exec "$@"
@@ -70,6 +73,9 @@ if [[ $# -eq 0 ]]; then
     export PATH="$HOME/.local/bin:$GOINFRE/apps/kitty/kitty.app/bin:$GOINFRE/apps/kitty/bin:${PATH:-}"
     mkdir -p "$CODEX_HOME" 2>/dev/null || true
     install -d -m 700 "/nix/tmp/codex-daemon-${UID:-$(id -u)}" "/tmp/codex-daemon-${UID:-$(id -u)}" 2>/dev/null || true
+    if [[ -x "$HOME/.nix-profile/bin/zsh" ]]; then
+      export SHELL="$HOME/.nix-profile/bin/zsh"
+    fi
     exec "${SHELL:-zsh}" -l
   '
 else

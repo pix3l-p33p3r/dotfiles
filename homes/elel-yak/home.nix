@@ -12,6 +12,7 @@
     # Shared base modules from pix3l-p33p3r/dotfiles
     ../../configs/terminal/tmux.nix
     ../../configs/terminal/yazi.nix
+    ../../configs/media/zathura.nix
     ../../configs/development/git.nix
     ../../configs/media/ani-cli.nix
 
@@ -65,8 +66,8 @@
 
   home.sessionVariables = {
     GOINFRE = "/goinfre/elel-yak";
-    # Lean via devenv; toolchains on hynix — `toolchain-gc lean` frees them.
-    ELAN_HOME = "/media/elel-yak/hynix256/toolchains/elan";
+    # Lean via devenv. Toolchain lives on goinfre — `toolchain-gc lean` frees it.
+    ELAN_HOME = "/goinfre/elel-yak/elan";
     EDITOR = "nvim";
     VISUAL = "nvim";
     # ocl-icd + Khronos loader: rusticl (Mesa) + intel-neo from the HM profile
@@ -92,4 +93,33 @@
   # nix-user-chroot leaves that store user-writable, so fc-cache drops mode-0644
   # files there and `nix store optimise` warns on every one. Keep the cache on goinfre.
   fonts.fontconfig.configFile.fonts.settings.cachedir = lib.mkForce "${config.xdg.cacheHome}/fontconfig";
+
+  # Keep heavy IDE/agent dirs on goinfre so the 4.7G $HOME never fills up.
+  home.activation.goinfreOffload = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    offload() {
+      local src="$1" dst="$2"
+      if [ -d "$src" ] && [ ! -L "$src" ]; then
+        chmod -R u+w "$src" 2>/dev/null || true
+        mkdir -p "$(dirname "$dst")"
+        if [ -d "$dst" ]; then
+          cp -af "$src/." "$dst/" 2>/dev/null || true
+          rm -rf "$src"
+        else
+          mv "$src" "$dst"
+        fi
+        ln -sfn "$dst" "$src"
+      elif [ ! -e "$src" ] && [ -d "$dst" ]; then
+        mkdir -p "$(dirname "$src")"
+        ln -sfn "$dst" "$src"
+      fi
+    }
+    if ! pgrep -f '(/Cursor|cursor-ide)' >/dev/null 2>&1; then
+      offload "$HOME/.config/Cursor" "/goinfre/elel-yak/config/Cursor"
+      offload "$HOME/.config/cursor/chats" "/goinfre/elel-yak/config/cursor-chats"
+      offload "$HOME/.cursor/plugins" "/goinfre/elel-yak/cursor/plugins"
+      offload "$HOME/.cursor/projects" "/goinfre/elel-yak/cursor/projects"
+      offload "$HOME/.cursor/extensions" "/goinfre/elel-yak/cursor/extensions"
+    fi
+    offload "$HOME/.gemini/bin" "/goinfre/elel-yak/gemini-bin"
+  '';
 }

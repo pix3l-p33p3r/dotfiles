@@ -142,7 +142,10 @@
       inherit pkgs;
       extraSpecialArgs = {
         inherit inputs self antigravity codex-desktop-linux pkgs2405;
-        nixGLIntel = nixgl.packages.${system}.nixGLIntel;
+        nixGLIntel = (import nixgl {
+          inherit pkgs;
+          enable32bits = false;
+        }).nixGLIntel;
       };
       modules = [
         ./homes/elel-yak/home.nix
