@@ -9,7 +9,23 @@ return {
 			ts.setup({})
 
 			if vim.fn.executable("tree-sitter") == 1 then
-				ts.install({ "bash", "c", "diff", "html", "lua", "luadoc", "markdown", "vim", "vimdoc" })
+				ts.install({
+					"bash",
+					"c",
+					"cpp",
+					"diff",
+					"go",
+					"gomod",
+					"html",
+					"lua",
+					"luadoc",
+					"markdown",
+					"python",
+					"rust",
+					"vim",
+					"vimdoc",
+					"zig",
+				})
 			end
 
 			vim.api.nvim_create_autocmd("FileType", {

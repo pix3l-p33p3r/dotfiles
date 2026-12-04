@@ -10,13 +10,12 @@ export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 export EDITOR=nvim
 export VISUAL=nvim
 export PATH="$HOME/.local/bin:$HOME/.nix-profile/bin:$GOINFRE/apps/kitty/kitty.app/bin:$PATH"
-# Lean toolchains → hynix (ephemeral). Enter via: devenv shell / direnv in Lake projects.
-# Wipe with: toolchain-gc lean
-export ELAN_HOME="/media/elel-yak/hynix256/toolchains/elan"
+# Lean toolchains → goinfre. Wipe with: toolchain-gc lean
+export ELAN_HOME="${GOINFRE}/elan"
 export NIX_GOINFRE=1
-# ~/.elan → hynix ELAN_HOME (never store multi‑GB toolchains on ~5G home / goinfre).
+# ~/.elan → goinfre ELAN_HOME (never store multi-GB toolchains on ~5G home).
 if [[ ! -L "$HOME/.elan" ]] || [[ "$(command readlink -f "$HOME/.elan" 2>/dev/null || true)" != "$(command readlink -f "$ELAN_HOME" 2>/dev/null || true)" ]]; then
-  mkdir -p "$ELAN_HOME"
+  mkdir -p "$ELAN_HOME" 2>/dev/null || true
   if [[ -e "$HOME/.elan" && ! -L "$HOME/.elan" ]]; then
     command rm -rf "$HOME/.elan"
   fi

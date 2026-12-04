@@ -13,7 +13,6 @@ for _gs in "${HOME}/.nix-profile/share/gsettings-schemas"/*; do
   fi
 done
 export XDG_DATA_DIRS
-export GSETTINGS_SCHEMA_DIR="${HOME}/.nix-profile/share/gsettings-schemas/gsettings-desktop-schemas-51.0/glib-2.0/schemas${GSETTINGS_SCHEMA_DIR:+:$GSETTINGS_SCHEMA_DIR}"
 if [[ -d "${HOME}/.nix-profile/etc/fonts" ]]; then
   export FONTCONFIG_PATH="${HOME}/.nix-profile/etc/fonts:${FONTCONFIG_PATH:-/etc/fonts}"
 fi
@@ -118,6 +117,46 @@ EOF
   fi
   chmod +x "$FIX/antigravity-ide-fhs.sh"
 }
+
+# GLib aborts (exit 134) if org.gtk.Settings.FileChooser is missing.
+# The IDE FHS ships an empty /usr/share/glib-2.0/schemas, and
+# GSETTINGS_SCHEMA_DIR is one directory, not a search path.
+prepare_schemas() {
+  local dest="$FIX/schemas"
+  local stamp="$FIX/schemas.stamp"
+  local ide elf gtk gtkroot want
+  ide=$(readlink -f "$HOME/.nix-profile/bin/antigravity-ide" 2>/dev/null || true)
+  elf=$(/bin/ls -d /nix/store/*antigravity-ide*/opt/antigravity/antigravity-ide 2>/dev/null | /bin/tail -1)
+  gtk=$(grep -a -o '/nix/store/[a-z0-9]*-gtk+3-[^ :]*' "$elf" 2>/dev/null | head -1 || true)
+  gtkroot=$(dirname "${gtk:-}")
+  want="${ide}:${gtkroot}"
+  if [[ -f "$dest/gschemas.compiled" && "$(cat "$stamp" 2>/dev/null || true)" == "$want" ]]; then
+    return 0
+  fi
+  mkdir -p "$dest"
+  find "$dest" -maxdepth 1 -name '*.xml' -delete
+  local d
+  shopt -s nullglob
+  for d in "$HOME"/.nix-profile/share/gsettings-schemas/*/glib-2.0/schemas; do
+    ln -sfn "$d"/*.xml "$dest"/
+  done
+  if [[ -d "$gtkroot/share/gsettings-schemas" ]]; then
+    ln -sfn "$gtkroot"/share/gsettings-schemas/*/glib-2.0/schemas/*.xml "$dest"/
+  fi
+  shopt -u nullglob
+  if [[ ! -e "$dest/org.gtk.Settings.FileChooser.gschema.xml" ]]; then
+    echo "antigravity-ide: GTK FileChooser schema missing (gtkroot=$gtkroot)" >&2
+    exit 1
+  fi
+  if ! /usr/bin/glib-compile-schemas "$dest"; then
+    echo "antigravity-ide: glib-compile-schemas failed" >&2
+    exit 1
+  fi
+  printf '%s\n' "$want" > "$stamp"
+}
+
+prepare_schemas
+export GSETTINGS_SCHEMA_DIR="$FIX/schemas"
 
 # Rebuild patch when profile ide changes
 prof_now=$(readlink -f "$HOME/.nix-profile/bin/antigravity-ide" 2>/dev/null || true)

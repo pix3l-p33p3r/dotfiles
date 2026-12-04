@@ -237,20 +237,23 @@ vim.lsp.config.jsonls = {
 	root_markers = { ".git" },
 }
 
-vim.lsp.config.rust_analyzer = {
-	cmd = { "rust-analyzer" },
-	filetypes = { "rust" },
-	root_markers = {
-		"Cargo.toml",
-		"Cargo.lock",
-	},
-	settings = {
-		["rust-analyzer"] = {
-			diagnostics = {
-				enable = false,
-			},
-		},
-	},
+-- rust-analyzer is started by rustaceanvim (lua/plugins/languages.lua).
+-- Do not vim.lsp.enable it here or two clients attach.
+
+vim.lsp.config.zls = {
+	cmd = { "zls" },
+	filetypes = { "zig", "zir" },
+	root_markers = { "zls.json", "build.zig", ".git" },
+}
+
+vim.lsp.config.ruff = {
+	cmd = { "ruff", "server" },
+	filetypes = { "python" },
+	root_markers = { "pyproject.toml", "ruff.toml", "requirements.txt", ".git" },
+	on_attach = function(client)
+		-- Types and hover stay with pyright.
+		client.server_capabilities.hoverProvider = false
+	end,
 }
 
 vim.lsp.config.clangd = {
@@ -442,9 +445,10 @@ vim.lsp.enable({
 	"css_ls",
 	"lua_ls",
 	"pyright",
+	"ruff",
 	"eslint",
-	"rust_analyzer",
 	"clangd",
+	"zls",
 	"denols",
 	"emet_ls",
 	"gopls",

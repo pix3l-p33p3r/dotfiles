@@ -18,6 +18,9 @@ in
       jq
       ouch
       pandoc # EPUB text preview via piper
+      # Wrapper (not zathura_core): ships the MuPDF plugin, so PDFs actually open.
+      zathura
+      pkgs.poppler-utils # pdftoppm for the built-in PDF preview
     ];
 
     plugins = {
@@ -111,16 +114,18 @@ in
       opener = {
         pdf = [
           {
-            run = ''xdg-open "$@"'';
+            # Cluster (nix-user-chroot) needs nixGLIntel or the GTK window is blank.
+            # NixOS has no NIX_USER_CHROOT, so it calls zathura directly.
+            run = ''if [ -n "''${NIX_USER_CHROOT:-}" ]; then nixGLIntel zathura "$@"; else zathura "$@"; fi'';
             orphan = true;
-            desc = "Open";
+            desc = "Open in zathura";
           }
         ];
         epub = [
           {
-            run = ''xdg-open "$@"'';
+            run = ''if [ -n "''${NIX_USER_CHROOT:-}" ]; then nixGLIntel zathura "$@"; else zathura "$@"; fi'';
             orphan = true;
-            desc = "Open";
+            desc = "Open in zathura";
           }
         ];
         text = [

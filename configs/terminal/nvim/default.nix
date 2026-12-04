@@ -42,6 +42,7 @@
           p.python
           p.regex
           p.rust
+          p.zig
           p.scss
           p.ssh_config
           p.strace
@@ -86,8 +87,16 @@
       eslint_d # JavaScript/TypeScript linter daemon
       pylint # Python linter
       rust-analyzer # Rust language server
+      rustc # rust-analyzer shells out to this
+      clippy
+      go # gopls and gofmt
       gopls # Go language server
-      clang-tools # C/C++ language server
+      zig
+      zls # Zig language server
+      clang-tools # clangd + clang-format
+      ruff # Python linter/formatter
+      elan # Lean 4 toolchain manager (shims live in $ELAN_HOME/bin)
+      lean4 # lean/lake when elan has no toolchain yet
       typos-lsp # Typo checker language server
       bash-language-server # Bash language server
       svelte-language-server # Svelte language server

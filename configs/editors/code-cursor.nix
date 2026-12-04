@@ -24,6 +24,7 @@ appimageTools.wrapType2 {
     libxshmfence
     libsecret
     libnotify
+    zsh
   ]);
 
   extraInstallCommands = ''
