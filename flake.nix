@@ -9,7 +9,7 @@
     # then update the rev here and `nix flake lock --update-input nixpkgs`.
     # Pinned to the current nixos-unstable channel commit (Hydra-built/cached).
     # Bump: curl -sL https://channels.nixos.org/nixos-unstable/git-revision
-    nixpkgs.url = "github:NixOS/nixpkgs/58d0d3e9d527ca7263be6a45d1f86eacdc700dab";
+    nixpkgs.url = "github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c";
     catppuccin = {
       url = "github:catppuccin/nix";
       inputs.nixpkgs.follows = "nixpkgs";
