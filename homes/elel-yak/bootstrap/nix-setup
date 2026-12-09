@@ -54,18 +54,22 @@ fi
 
 # 3) The whole user environment
 log "Home Manager switch → ${FLAKE}#elel-yak"
-hm_ok=0
-if "$CHROOT_BIN" "$NIXROOT" bash -lc "
+if ! "$CHROOT_BIN" "$NIXROOT" bash -lc "
   export NIX_USER_CONF_FILES='${NIX_CONF}'
   . \"\$HOME/.nix-profile/etc/profile.d/nix.sh\" 2>/dev/null || true
   export PATH=\"\$HOME/.nix-profile/bin:/nix/var/nix/profiles/default/bin:\$PATH\"
   # ~/.nix-profile roams and may name another machine's generation; any store nix works.
   for d in /nix/store/*-nix-2.*/bin; do command -v nix >/dev/null && break; [[ -x \$d/nix ]] && PATH=\"\$d:\$PATH\"; done
+  # Keep the installer package as a fallback while Home Manager takes
+  # precedence for Nix binaries in the same profile.
+  installed=\$(nix-env -q) || exit 1
+  if grep -Fxq 'nix-${NIX_VERSION}' <<< \"\$installed\"; then
+    nix-env --set-flag priority 10 'nix-${NIX_VERSION}' || exit 1
+  fi
   cd '${FLAKE}' && nix run .#hm -- switch --flake .#elel-yak -b hm-backup
 "; then
-  hm_ok=1
-else
-  log "WARN: home-manager switch failed"
+  log "ERROR: Home Manager did not switch; setup is incomplete"
+  exit 1
 fi
 
 # 4) Host layout: big caches live on goinfre, not the 4.7G home
@@ -74,7 +78,7 @@ link_cache() {
   mkdir -p "$go_path"
   [[ -L "$home_path" ]] && return 0
   if [[ -d "$home_path" ]]; then
-    rsync -a "$home_path"/ "$go_path"/ 2>/dev/null || true
+    rsync -a "$home_path"/ "$go_path"/
     rm -rf "$home_path"
   fi
   ln -sfn "$go_path" "$home_path"
@@ -84,9 +88,5 @@ link_cache "${HOME}/.npm" "${GOINFRE}/npm"
 
 # Launchers and goinfre-heal treat this stamp as "this machine is ready".
 # On failure leave it alone: a ready machine keeps its previous generation.
-if [[ "$hm_ok" -ne 1 ]]; then
-  log "ERROR: Home Manager did not switch; setup is incomplete"
-  exit 1
-fi
 touch "${GOINFRE}/.setup-ok"
 log "Done on $(hostname -s). Goinfre: ${GOINFRE}"

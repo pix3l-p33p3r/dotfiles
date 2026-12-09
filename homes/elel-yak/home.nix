@@ -24,6 +24,7 @@
     ./modules/theming.nix
     ./modules/antigravity.nix
     ./modules/codex.nix
+    ./modules/nix-editors.nix
   ];
 
   # Cluster overrides over shared base modules
@@ -98,11 +99,19 @@
   home.activation.goinfreOffload = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     offload() {
       local src="$1" dst="$2"
-      if [ -d "$src" ] && [ ! -L "$src" ]; then
+      if [ -L "$src" ]; then
+        # The home link roams, but its goinfre destination is per machine.
+        if [ ! -e "$src" ] && [ "$(readlink "$src")" = "$dst" ]; then
+          mkdir -p "$dst"
+        fi
+        return 0
+      fi
+      if [ "''${3:-}" = busy ]; then return 0; fi
+      if [ -d "$src" ]; then
         chmod -R u+w "$src" 2>/dev/null || true
         mkdir -p "$(dirname "$dst")"
         if [ -d "$dst" ]; then
-          cp -af "$src/." "$dst/" 2>/dev/null || true
+          cp -af "$src/." "$dst/" || return 1
           rm -rf "$src"
         else
           mv "$src" "$dst"
@@ -113,13 +122,13 @@
         ln -sfn "$dst" "$src"
       fi
     }
-    if ! pgrep -f '(/Cursor|cursor-ide)' >/dev/null 2>&1; then
-      offload "$HOME/.config/Cursor" "/goinfre/elel-yak/config/Cursor"
-      offload "$HOME/.config/cursor/chats" "/goinfre/elel-yak/config/cursor-chats"
-      offload "$HOME/.cursor/plugins" "/goinfre/elel-yak/cursor/plugins"
-      offload "$HOME/.cursor/projects" "/goinfre/elel-yak/cursor/projects"
-      offload "$HOME/.cursor/extensions" "/goinfre/elel-yak/cursor/extensions"
-    fi
+    cursor_state=idle
+    if pgrep -f '(/Cursor|cursor-ide)' >/dev/null 2>&1; then cursor_state=busy; fi
+    offload "$HOME/.config/Cursor" "/goinfre/elel-yak/config/Cursor" "$cursor_state"
+    offload "$HOME/.config/cursor/chats" "/goinfre/elel-yak/config/cursor-chats" "$cursor_state"
+    offload "$HOME/.cursor/plugins" "/goinfre/elel-yak/cursor/plugins" "$cursor_state"
+    offload "$HOME/.cursor/projects" "/goinfre/elel-yak/cursor/projects" "$cursor_state"
+    offload "$HOME/.cursor/extensions" "/goinfre/elel-yak/cursor/extensions" "$cursor_state"
     offload "$HOME/.gemini/bin" "/goinfre/elel-yak/gemini-bin"
   '';
 }

@@ -138,6 +138,8 @@
     nix
     # Per-project shells: rustc/cargo & elan come from devenv, not goinfre.
     devenv
+    statix
+    deadnix
     # Thin elan launcher only — toolchains live under $ELAN_HOME on hynix.
     elan
   ] ++ [
