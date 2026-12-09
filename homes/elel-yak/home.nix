@@ -71,12 +71,6 @@
     ELAN_HOME = "/goinfre/elel-yak/elan";
     EDITOR = "nvim";
     VISUAL = "nvim";
-    # ocl-icd + Khronos loader: rusticl (Mesa) + intel-neo from the HM profile
-    OCL_ICD_VENDORS = "${config.home.profileDirectory}/etc/OpenCL/vendors";
-    OPENCL_VENDOR_PATH = "${config.home.profileDirectory}/etc/OpenCL/vendors";
-    # Enable rusticl on AMD (radeonsi) + Intel (iris). AMD needs kernel DRM
-    # new enough for the nixpkgs mesa (see README / RT notes on 5.15).
-    RUSTICL_ENABLE = "radeonsi,iris";
   };
 
   home.sessionPath = [

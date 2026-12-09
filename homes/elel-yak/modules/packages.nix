@@ -1,4 +1,4 @@
-{ lib, pkgs, pkgs2405, ... }:
+{ pkgs, ... }:
 {
   home.packages = with pkgs; [
     # ── Shell / navigation ─────────────────────────────────────────────
@@ -88,22 +88,12 @@
       doCheck = false;
       doInstallCheck = false;
     }))
-    go
 
     # ── nvim LSP / fmt essentials ──────────────────────────────────────
     tree-sitter
     nixd
     pyright
     ruff
-    rust-analyzer
-    rustc
-    cargo
-    clippy
-    rustfmt
-    gopls
-    zig
-    zls
-    clang-tools
     bash-language-server
     typescript-language-server
     lua-language-server
@@ -127,24 +117,15 @@
     # ── GUI apps (Nix-managed; launchers nix-enter + nixGLIntel) ──────
     kitty
     (pkgs.callPackage ../../../configs/editors/code-cursor.nix { })
-
-    # ── OpenCL (RT dual-GPU: AMD rusticl + Intel NEO) ──────────────────
-    clinfo
-    ocl-icd
-    opencl-headers
-    intel-compute-runtime # Intel UHD 770 (ADL-S) OpenCL NEO
+    (pkgs.callPackage ../../../configs/editors/grok-bot.nix { })
 
     # ── Nix tooling (needed for HM activation / nix-env) ────────────
     nix
-    # Per-project shells: rustc/cargo & elan come from devenv, not goinfre.
+    # Project environments remain available through devenv.
     devenv
     statix
     deadnix
-    # Thin elan launcher only — toolchains live under $ELAN_HOME on hynix.
+    # Thin elan launcher only — toolchains live under $ELAN_HOME on goinfre.
     elan
-  ] ++ [
-    # Mesa 24.05 rusticl — exposes RX 6500 on kernel 5.15 (unstable mesa needs 6.11+)
-    pkgs2405.mesa.opencl
-    (pkgs.callPackage ../../../configs/editors/grok-bot.nix { })
   ];
 }

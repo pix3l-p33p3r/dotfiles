@@ -58,7 +58,8 @@ Free space with `clean` (Nix garbage collection), then run `nix-up` again.
 
 - XDG cache, data, state and Lean `ELAN_HOME` on `/goinfre/elel-yak`
 - GTK, icon, and font assets linked through `/goinfre/elel-yak/desktop-theme` so GNOME can read them outside the chroot
-- `pkgs2405.mesa.opencl` for kernel 5.15 rusticl dual-GPU OpenCL
+- From a project directory, `nix develop ~/dotfiles-terminal#rust` supplies the compiler, Cargo and rust-analyzer. Use `#go`, `#zig`, or `#clang` for the corresponding compiler and language server. Start your editor from the shell to inherit its tools.
+- `nix develop ~/42-project/RT` supplies the kernel-compatible AMD and Intel OpenCL drivers. In the RT repo, `devenv shell` also configures them.
 - `comma` (`, pkg`) via `nix-index-database`
 - Antigravity + Codex Desktop wrappers (`--no-sandbox`)
 
