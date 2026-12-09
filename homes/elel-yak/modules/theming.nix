@@ -12,6 +12,16 @@ let
   theme = "catppuccin-mocha-lavender-standard";
   cursorTheme = "catppuccin-mocha-lavender-cursors";
   font = "JetBrainsMono Nerd Font 11";
+  desktopAssets = pkgs.runCommandLocal "cluster-desktop-assets" { } ''
+    mkdir -p "$out/icons" "$out/fonts"
+    ln -sr "${catppuccinGtk}/share/themes" "$out/themes"
+    for name in Papirus Papirus-Dark; do
+      ln -sr "${catppuccinPapirus}/share/icons/$name" "$out/icons/$name"
+    done
+    ln -sr "${catppuccinCursors}/share/icons/${cursorTheme}" "$out/icons/${cursorTheme}"
+    ln -sr "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono" "$out/fonts/JetBrainsMono"
+    ln -sr "${pkgs.nerd-fonts.fira-code}/share/fonts/truetype/NerdFonts/FiraCode" "$out/fonts/FiraCode"
+  '';
 in
 {
   home.packages = [
@@ -22,51 +32,30 @@ in
     pkgs.nerd-fonts.fira-code
   ];
 
-  # GNOME Shell & Ubuntu GTK apps run OUTSIDE nix-user-chroot, so they cannot
-  # follow /nix/store symlinks. Copy real assets onto /goinfre (visible on host
-  # and keeps tiny 4.7G $HOME clean), then symlink ~/.themes, ~/.local/share/...
+  # Relative links within the store resolve under both /nix and its host mount.
   home.activation.catppuccinGnomeTheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    ASSETS="/goinfre/elel-yak/theme-assets"
-    [ -d "$ASSETS" ] && chmod -R u+w "$ASSETS" 2>/dev/null || true
-    mkdir -p "$ASSETS/themes" "$ASSETS/icons" "$ASSETS/fonts" \
-      "$HOME/.local/share/icons" "$HOME/.local/share/fonts" \
-      "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0"
+    link_asset() {
+      [[ -L "$2" && "$2" -ef "$1" ]] || ln -sfnT "$1" "$2"
+    }
 
-    # 1. GTK3 / GTK4 / GNOME Shell theme (Catppuccin Mocha Lavender)
-    rm -rf "$ASSETS/themes"/*
-    cp -rL --no-preserve=mode "${catppuccinGtk}/share/themes/." "$ASSETS/themes/"
-    if [ -d "$HOME/.themes" ] && [ ! -L "$HOME/.themes" ]; then
-      rm -rf "$HOME/.themes"
+    assets="/goinfre/elel-yak/desktop-theme"
+    link_asset "/goinfre/elel-yak${desktopAssets}" "$assets"
+    mkdir -p "$HOME/.local/share/icons" "$HOME/.local/share/fonts" "$HOME/.config/gtk-4.0"
+    if [[ -d "$HOME/.themes" && ! -L "$HOME/.themes" ]]; then
+      for dir in "$assets/themes/"*; do
+        link_asset "$dir" "$HOME/.themes/$(basename "$dir")"
+      done
+    else
+      link_asset "$assets/themes" "$HOME/.themes"
     fi
-    ln -sfn "$ASSETS/themes" "$HOME/.themes"
-
-    THEME_NAME="$(basename "$(ls -d "$ASSETS/themes"/catppuccin-mocha-lavender* 2>/dev/null | head -n 1)")"
-    if [ -n "$THEME_NAME" ] && [ -d "$ASSETS/themes/$THEME_NAME/gtk-4.0" ]; then
-      ln -sfn "$ASSETS/themes/$THEME_NAME/gtk-4.0/assets" "$HOME/.config/gtk-4.0/assets"
-      ln -sfn "$ASSETS/themes/$THEME_NAME/gtk-4.0/gtk.css" "$HOME/.config/gtk-4.0/gtk.css"
-      ln -sfn "$ASSETS/themes/$THEME_NAME/gtk-4.0/gtk-dark.css" "$HOME/.config/gtk-4.0/gtk-dark.css"
-    fi
-
-    # 2. Icons (Papirus + Papirus-Dark with Catppuccin Mocha Lavender folders) + Cursors
-    # Preserve relative symlinks (-P) so Papirus stays ~90M instead of ~1.8G dereferenced.
-    rm -rf "$ASSETS/icons/Papirus" "$ASSETS/icons/Papirus-Dark" "$ASSETS/icons"/catppuccin-*
-    cp -rP --no-preserve=mode "${catppuccinPapirus}/share/icons/Papirus" "$ASSETS/icons/Papirus"
-    cp -rP --no-preserve=mode "${catppuccinPapirus}/share/icons/Papirus-Dark" "$ASSETS/icons/Papirus-Dark"
-    cp -rP --no-preserve=mode "${catppuccinCursors}/share/icons/." "$ASSETS/icons/"
-
-    ln -sfn "$ASSETS/icons/Papirus" "$HOME/.local/share/icons/Papirus"
-    ln -sfn "$ASSETS/icons/Papirus-Dark" "$HOME/.local/share/icons/Papirus-Dark"
-    CURSOR_NAME="$(basename "$(ls -d "$ASSETS/icons"/catppuccin-mocha-lavender* 2>/dev/null | head -n 1)")"
-    if [ -n "$CURSOR_NAME" ]; then
-      ln -sfn "$ASSETS/icons/$CURSOR_NAME" "$HOME/.local/share/icons/$CURSOR_NAME"
-    fi
-
-    # 3. Nerd Fonts (JetBrainsMono + FiraCode) visible outside chroot
-    rm -rf "$ASSETS/fonts"/*
-    cp -rL --no-preserve=mode "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/." "$ASSETS/fonts/"
-    cp -rL --no-preserve=mode "${pkgs.nerd-fonts.fira-code}/share/fonts/truetype/NerdFonts/." "$ASSETS/fonts/"
-    ln -sfn "$ASSETS/fonts" "$HOME/.local/share/fonts/catppuccin-nerd"
-    fc-cache -f "$HOME/.local/share/fonts" 2>/dev/null || true
+    for name in assets gtk.css gtk-dark.css; do
+      link_asset "$assets/themes/${theme}/gtk-4.0/$name" "$HOME/.config/gtk-4.0/$name"
+    done
+    for name in Papirus Papirus-Dark ${cursorTheme}; do
+      link_asset "$assets/icons/$name" "$HOME/.local/share/icons/$name"
+    done
+    link_asset "$assets/fonts" "$HOME/.local/share/fonts/catppuccin-nerd"
+    /usr/bin/fc-cache "$HOME/.local/share/fonts"
   '';
 
   # Host GTK apps and fontconfig read these outside the chroot.

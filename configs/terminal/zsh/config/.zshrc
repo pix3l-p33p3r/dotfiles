@@ -16,13 +16,11 @@ else
 fi
 
 # Loading config files (bindings that need plugins are deferred — see after plugs)
-for FILE in $(
-  find "$ZDOTDIR/conf.d/" \( -type f -o -type l \) -name '*.zsh' -exec basename {} \; | sort -n
-); do
-  # Plugin-dependent keybinds must run after plugs define ZLE widgets
-  [[ "$FILE" == "103-bindings.zsh" ]] && continue
-  source "$ZDOTDIR/conf.d/$FILE"
+for config_file in "$ZDOTDIR"/conf.d/*.zsh(Nn-.); do
+  [[ ${config_file:t} == 103-bindings.zsh ]] && continue
+  source "$config_file"
 done
+unset config_file
 
 plug "zsh-users/zsh-autosuggestions"
 plug "agkozak/agkozak-zsh-prompt"

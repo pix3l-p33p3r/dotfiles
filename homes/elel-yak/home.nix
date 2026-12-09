@@ -129,6 +129,8 @@
     offload "$HOME/.cursor/plugins" "/goinfre/elel-yak/cursor/plugins" "$cursor_state"
     offload "$HOME/.cursor/projects" "/goinfre/elel-yak/cursor/projects" "$cursor_state"
     offload "$HOME/.cursor/extensions" "/goinfre/elel-yak/cursor/extensions" "$cursor_state"
+    mkdir -p "/goinfre/elel-yak/elan"
+    offload "$HOME/.elan" "/goinfre/elel-yak/elan"
     offload "$HOME/.gemini/bin" "/goinfre/elel-yak/gemini-bin"
   '';
 }

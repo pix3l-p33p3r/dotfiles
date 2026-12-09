@@ -20,13 +20,13 @@ overwritten on the next switch.
 |---|---|
 | Reproducible | `flake.lock` pins every input. Zsh plugins, grok and the Cursor CLI are pinned by rev + hash. The two bootstrap downloads (nix-user-chroot, Nix installer) are sha256-checked. |
 | Declarative | Apps, launchers, dock entries, icons, dock order, theme and `nix.conf` are all in `homes/elel-yak`. `nix-setup` only installs Nix and runs one switch. |
-| Purely functional | Activation copies store paths only (`home.hostFiles`, `modules/host-files.nix`). Nothing reads the working tree at activation time. |
+| Activation | Home Manager installs files from its generation. Activation also updates host state, including GNOME settings and editor preferences. |
 | Atomic rollbacks | `nix-rollback` = `home-manager switch --rollback`. Host files follow the generation; files a generation drops are deleted. |
 | Isolation | The store lives in nix-user-chroot on goinfre; project toolchains come from devenv/direnv. |
 
 Deliberate exceptions:
 
-- Host-visible files are copies, not symlinks: GNOME, host systemd and host zsh run outside the chroot where `/nix` does not exist. They are generated from the active generation, so they still roll back with it.
+- Launchers and shell startup files live in the roaming home directory so they work before the local store is ready. Desktop assets use the store's host-visible path on goinfre.
 - `nix-setup` is a script because it runs before Nix exists.
 - `antigravity-ide` patches its FHS wrapper at launch (parcel watcher stub).
 - State is not managed: shell history, app data and caches live on goinfre.
@@ -56,8 +56,8 @@ Free space with `clean` (Nix garbage collection), then run `nix-up` again.
 
 ## Cluster-specific deviations
 
-- XDG cache/data/state on `/goinfre/elel-yak`; Lean `ELAN_HOME` on hynix
-- GTK/icon/font assets copied to `/goinfre/elel-yak/theme-assets`
+- XDG cache, data, state and Lean `ELAN_HOME` on `/goinfre/elel-yak`
+- GTK, icon, and font assets linked through `/goinfre/elel-yak/desktop-theme` so GNOME can read them outside the chroot
 - `pkgs2405.mesa.opencl` for kernel 5.15 rusticl dual-GPU OpenCL
 - `comma` (`, pkg`) via `nix-index-database`
 - Antigravity + Codex Desktop wrappers (`--no-sandbox`)
