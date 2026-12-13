@@ -145,11 +145,9 @@ DeviceScale=1
 	# Disable the catppuccin.plymouth module to avoid conflicts
 	catppuccin.plymouth.enable = lib.mkForce false;
 	
-	# Modern systemd-based initrd with Plymouth support
+	# Stage 1 is systemd-only (scripted initrd is gone). Plymouth and
+	# systemd-ask-password come with it. Quiet boot stays on the kernel cmdline.
 	boot.initrd = {
-	systemd.enable = true;  # Required for Plymouth + systemd-ask-password in initrd
-	verbose = false;
-
 	# Level -3: significantly faster decompression than -19 at boot with only
 	# ~20% larger image. On an NVMe SSD the extra read time is <0.1s while
 	# the CPU saves noticeably on decompression. -T0 = all threads at build time.
@@ -167,10 +165,11 @@ DeviceScale=1
 	systemd.tpm2.enable = true;
 	};
 
+	# preLVM was a scripted-initrd flag. systemd-cryptsetup already unlocks
+	# this device before LVM and the root mount.
 	boot.initrd.luks.devices.${luksDevice} = {
 	allowDiscards = true;
 	bypassWorkqueues = true;
-	preLVM = true;
 	# tpm2-device=auto: unlock via TPM2 when Secure Boot chain is valid (PCRs 0+7)
 	# Falls back to passphrase if TPM2 seal fails (e.g. Secure Boot disabled)
 	crypttabExtraOpts = [
