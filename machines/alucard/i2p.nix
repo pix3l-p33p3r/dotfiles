@@ -10,45 +10,41 @@
   services.i2pd = {
     enable = true;
 
-    # Modest contribution to the network (KBps).  Doubles as our own throughput
-    # ceiling — bumping this gives faster .i2p loads but more battery / data.
-    bandwidth = 256;
+    # Free-form i2pd.conf. bandwidth is KBps and is also our throughput
+    # ceiling. IPv4-only: campus / hotspot / mobile networks rarely route
+    # IPv6, and that saves a peer-discovery timeout.
+    settings = {
+      bandwidth = 256;
+      ipv4 = true;
+      ipv6 = false;
 
-    # IPv4-only: campus / hotspot / mobile networks rarely route IPv6.  Saves
-    # ~10s of peer-discovery timeout on networks without global IPv6.
-    enableIPv4 = true;
-    enableIPv6 = false;
-
-    proto = {
-      # Web console for tunnel monitoring / address book / Java I2P UI.
-      # Loopback only — never expose to the network.
+      # Web console. Loopback only.
       http = {
-        enable  = true;
+        enabled = true;
         address = "127.0.0.1";
-        port    = 7070;
+        port = 7070;
       };
 
       # HTTP proxy for browsing .i2p sites.
-      httpProxy = {
-        enable  = true;
+      httpproxy = {
+        enabled = true;
         address = "127.0.0.1";
-        port    = 4444;
+        port = 4444;
       };
 
       # SOCKS proxy for non-HTTP I2P services (irc, etc.).
-      socksProxy = {
-        enable  = true;
+      socksproxy = {
+        enabled = true;
         address = "127.0.0.1";
-        port    = 4447;
+        port = 4447;
       };
     };
   };
 
-  # ── Hardening (was 9.2 UNSAFE) ──
-  # i2pd is a self-contained network daemon.  The upstream NixOS module
-  # uses /var/lib/i2pd for its pidfile + state but doesn't declare a
-  # StateDirectory, so under ProtectSystem=strict we must whitelist it
-  # explicitly via ReadWritePaths.
+  # Extra hardening on top of the upstream unit. StateDirectory already
+  # opens /var/lib/i2pd; ReadWritePaths keeps that path writable under
+  # ProtectSystem=strict. RestrictAddressFamilies stays upstream's
+  # AF_UNIX AF_INET AF_INET6 AF_NETLINK string so the two definitions merge.
   systemd.services.i2pd.serviceConfig = {
     NoNewPrivileges         = true;
     LockPersonality         = true;
@@ -67,6 +63,5 @@
     ProtectSystem           = "strict";
     ReadWritePaths          = [ "/var/lib/i2pd" ];
     RestrictNamespaces      = true;
-    RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" "AF_INET6" "AF_NETLINK" ];
   };
 }
