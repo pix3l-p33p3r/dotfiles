@@ -36,16 +36,12 @@ in
     glow
     ripgrep
     tldr
-    neovim
     delta
 
     # net
     curl
     wget
     gping
-
-    # terminal mux
-    tmux
 
     # vcs
     git

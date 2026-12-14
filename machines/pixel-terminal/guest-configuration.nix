@@ -75,7 +75,6 @@
     jq
     git
     gh
-    neovim
     tmux
     btop
     curl

@@ -10,6 +10,7 @@
     ./packages.nix
     ./ssh.nix
     ../../configs/development/git.nix
+    ../../configs/terminal/tmux.nix
   ];
 
   home.username = "droid";
@@ -17,13 +18,21 @@
   home.stateVersion = "26.05";
 
   programs.home-manager.enable = true;
-  programs.zsh.enable = true;
+  # Full shell is configs/terminal/zsh (ZDOTDIR), not HM's generated zshrc.
+  programs.zsh.enable = false;
   programs.direnv = {
     enable = true;
     nix-direnv.enable = true;
+    enableZshIntegration = false;
   };
-  programs.zoxide.enable = true;
-  programs.atuin.enable = true;
+  programs.zoxide = {
+    enable = true;
+    enableZshIntegration = false;
+  };
+  programs.atuin = {
+    enable = true;
+    enableZshIntegration = false;
+  };
   programs.bat.enable = true;
   programs.eza.enable = true;
   # Package only — programs.fzf + atuin both bind Ctrl-R.
@@ -39,19 +48,20 @@
     fi
   '';
 
-  home.sessionVariables = {
-    EDITOR = "nvim";
-    GROK_DISABLE_AUTOUPDATER = "1";
-  };
+  home.sessionVariables.GROK_DISABLE_AUTOUPDATER = "1";
 
-  home.shellAliases = {
-    l = "eza --icons=always";
-    ls = "eza --icons=always";
-    la = "eza --icons=always -lah";
-    ll = "eza --icons=always -lh";
-    cat = "bat --plain";
-    gcl = "git clone";
-    lg = "lazygit";
-    vi = "nvim";
+  # Same zsh tree as the desktop. plugins.zsh overrides the recursive copy.
+  home.file.".config/zsh" = {
+    source = ../../configs/terminal/zsh/config;
+    recursive = true;
   };
+  home.file.".config/zsh/plugins.zsh".source =
+    (pkgs.callPackage ../../configs/terminal/zsh/plugins.nix { }).init;
+  home.file.".zshenv".text = ''
+    export ZDOTDIR="$HOME/.config/zsh"
+    export PATH="$HOME/.local/bin:$HOME/.nix-profile/bin:/run/current-system/sw/bin:$PATH"
+    if [[ -f "$ZDOTDIR/.zshenv" ]]; then
+      . "$ZDOTDIR/.zshenv"
+    fi
+  '';
 }
