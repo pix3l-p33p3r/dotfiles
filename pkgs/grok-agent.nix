@@ -18,7 +18,7 @@ let
       aarch64-linux = fetchurl {
         url = "https://x.ai/cli/unified/agent-host-${grokVersion}-linux-aarch64";
         executable = true;
-        hash = "sha256-l6si1ET/OjDsesVN1RtS62r4vIZnkSLE1nC+SY79jrc=";
+        hash = "sha256-ZbXYmYJf7RRH5mO4qgopAz9uBzKb19qajd0rzojpe34=";
       };
     }
     .${system} or (throw "grok-agent: unsupported system ${system}");

@@ -13,7 +13,7 @@ let
 
     Host *
         ForwardAgent yes
-        IdentityFile ~/.ssh/id_ed25519
+        IdentityFile ~/.ssh/id_mldsa44_ed25519
         AddKeysToAgent yes
         ServerAliveInterval 30
         ServerAliveCountMax 3

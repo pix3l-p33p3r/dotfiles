@@ -42,9 +42,13 @@
 
   # Phone has no sops — skip secret import; generate a key if missing.
   home.activation.ensureSshKey = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    SSH_KEY="${config.home.homeDirectory}/.ssh/id_ed25519"
-    if [ ! -f "$SSH_KEY" ]; then
-      $DRY_RUN_CMD ${pkgs.openssh}/bin/ssh-keygen -t ed25519 -N "" -f "$SSH_KEY" -C "droid@pixel-terminal"
+    PQ_KEY="${config.home.homeDirectory}/.ssh/id_mldsa44_ed25519"
+    GH_KEY="${config.home.homeDirectory}/.ssh/id_ed25519"
+    if [ ! -f "$PQ_KEY" ]; then
+      $DRY_RUN_CMD ${pkgs.openssh}/bin/ssh-keygen -t mldsa44-ed25519 -N "" -f "$PQ_KEY" -C "droid@pixel-terminal"
+    fi
+    if [ ! -f "$GH_KEY" ]; then
+      $DRY_RUN_CMD ${pkgs.openssh}/bin/ssh-keygen -t ed25519 -N "" -f "$GH_KEY" -C "droid@pixel-terminal-github"
     fi
   '';
 
@@ -59,6 +63,7 @@
     (pkgs.callPackage ../../configs/terminal/zsh/plugins.nix { }).init;
   home.file.".zshenv".text = ''
     export ZDOTDIR="$HOME/.config/zsh"
+    export GH_CONFIG_DIR="$HOME/.local/share/gh"
     export PATH="$HOME/.local/bin:$HOME/.nix-profile/bin:/run/current-system/sw/bin:$PATH"
     if [[ -f "$ZDOTDIR/.zshenv" ]]; then
       . "$ZDOTDIR/.zshenv"

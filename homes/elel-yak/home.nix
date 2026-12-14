@@ -21,6 +21,7 @@
     ./modules/packages.nix
     ./modules/shell.nix # kitty.conf stays a real file; do not enable programs.kitty
     ./modules/desktop.nix
+    ./modules/window-opacity.nix
     ./modules/theming.nix
     ./modules/antigravity.nix
     ./modules/codex.nix
