@@ -1,20 +1,13 @@
 #!/usr/bin/env bash
-export SHELL=/bin/bash
-export XDG_DATA_DIRS="${HOME}/.nix-profile/share${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
-for _gs in "${HOME}/.nix-profile/share/gsettings-schemas"/*; do
-  if [[ -d "$_gs" ]]; then
-    XDG_DATA_DIRS="${_gs}:${XDG_DATA_DIRS}"
-  fi
-done
-export XDG_DATA_DIRS
-export GSETTINGS_SCHEMA_DIR="${HOME}/.nix-profile/share/gsettings-schemas/gsettings-desktop-schemas-51.0/glib-2.0/schemas${GSETTINGS_SCHEMA_DIR:+:$GSETTINGS_SCHEMA_DIR}"
-if [[ -d "${HOME}/.nix-profile/etc/fonts" ]]; then
-  export FONTCONFIG_PATH="${HOME}/.nix-profile/etc/fonts:${FONTCONFIG_PATH:-/etc/fonts}"
+set -euo pipefail
+
+if [[ -z "${NIX_USER_CHROOT:-}" || ! /nix -ef "${GOINFRE:-/goinfre/$USER}/nix" ]]; then
+  exec "$HOME/.local/bin/nix-enter" "$HOME/.local/bin/antigravity" "$@"
 fi
 
-bin="$HOME/.nix-profile/bin/antigravity"
-flags=(--no-sandbox --ignore-gpu-blocklist)
-if [[ -n "${NIX_USER_CHROOT:-}" ]]; then
-  exec "$HOME/.nix-profile/bin/nixGLIntel" "$bin" "${flags[@]}" "$@"
+export SHELL=/bin/bash
+export XDG_DATA_DIRS="$HOME/.nix-profile/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+if [[ -d "$HOME/.nix-profile/etc/fonts" ]]; then
+  export FONTCONFIG_PATH="$HOME/.nix-profile/etc/fonts:${FONTCONFIG_PATH:-/etc/fonts}"
 fi
-exec "$HOME/.local/bin/nix-enter" "$HOME/.local/bin/antigravity" "$@"
+exec "$HOME/.nix-profile/bin/nixGLIntel" "$HOME/.nix-profile/bin/antigravity" "$@"

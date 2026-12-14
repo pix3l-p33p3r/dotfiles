@@ -1,7 +1,16 @@
 { pkgs, lib, codex-desktop-linux, ... }:
 let
   system = pkgs.stdenv.hostPlatform.system;
-  codexDesktopPkg = codex-desktop-linux.packages.${system}.codex-desktop;
+  desktop = codex-desktop-linux.packages.${system}.codex-desktop;
+  # Record the upstream filename in both manifests. Its Nix store prefix
+  # would otherwise keep the installer alive in every desktop generation.
+  codexDesktopPkg = desktop.overrideAttrs (old: {
+    postInstall = (old.postInstall or "") + ''
+      substituteInPlace "$out/opt/codex-desktop/"{.codex-linux/build-info,resources/codex-linux-build-info}.json \
+        --replace-fail '"fileName": "${builtins.baseNameOf (toString desktop.upstreamDeb)}"' '"fileName": "${desktop.upstreamDeb.name}"'
+    '';
+    disallowedReferences = [ desktop.upstreamDeb ];
+  });
   # Cluster Electron flags. No setuid sandbox. GPU stays on (same as Chrome).
   flags = [
     "--no-sandbox"
@@ -9,19 +18,21 @@ let
     "--enable-gpu-rasterization"
     "--enable-zero-copy"
   ];
+  schemas = import ./desktop-schemas.nix { inherit pkgs; };
   codexDesktopWrapped = pkgs.symlinkJoin {
     name = "codex-desktop";
     paths = [ codexDesktopPkg ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       wrapProgram "$out/bin/codex-desktop" \
+        --set GSETTINGS_SCHEMA_DIR ${schemas} \
         ${lib.concatMapStringsSep " " (f: "--add-flags ${lib.escapeShellArg f}") flags}
     '';
   };
 in
 {
   home.packages = [
-    (pkgs.callPackage ../../../configs/editors/codex-cli.nix { }) # OpenAI Codex CLI 0.172.0
+    (pkgs.callPackage ../../../configs/editors/codex-cli.nix { }) # OpenAI Codex CLI
     codexDesktopWrapped # Codex / ChatGPT Desktop (`codex-desktop`)
   ];
 
@@ -38,27 +49,9 @@ in
 
   # Keep ~/.codex and Electron profile data on goinfre (home quota is ~5G).
   home.activation.codexLaunchers = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    mkdir -p /goinfre/elel-yak/codex \
-      /goinfre/elel-yak/config/Codex \
-      "/goinfre/elel-yak/config/ChatGPT Community"
-
-    # Never symlink ~/.codex. Codex bwrap RO-protects through that link and
-    # then refuses queue sqlite writes ("Queue storage could not be written").
-    # Sessions stay at /goinfre/elel-yak/codex via CODEX_HOME in the launcher.
-    if [ -d "$HOME/.codex" ] && [ ! -L "$HOME/.codex" ]; then
-      cp -a "$HOME/.codex/." /goinfre/elel-yak/codex/ 2>/dev/null || true
-      chmod -R u+w "$HOME/.codex" 2>/dev/null || true
-      rm -rf "$HOME/.codex" 2>/dev/null || mv "$HOME/.codex" "$HOME/.codex.old.$$"
-    fi
-    if [ -L "$HOME/.codex" ]; then
-      rm -f "$HOME/.codex"
-    fi
-
-    if [ -d "$HOME/.config/Codex" ] && [ ! -L "$HOME/.config/Codex" ]; then
-      cp -a "$HOME/.config/Codex/." /goinfre/elel-yak/config/Codex/ 2>/dev/null || true
-      chmod -R u+w "$HOME/.config/Codex" 2>/dev/null || true
-      rm -rf "$HOME/.config/Codex" 2>/dev/null || mv "$HOME/.config/Codex" "$HOME/.config/Codex.old.$$"
-    fi
-    ln -sfn /goinfre/elel-yak/config/Codex "$HOME/.config/Codex"
+    # Codex requires a real CODEX_HOME for writable SQLite queues.
+    run bash ${./offload-directory.sh} "$HOME/.codex" /goinfre/elel-yak/codex retire
+    run bash ${./offload-directory.sh} "$HOME/.config/Codex" /goinfre/elel-yak/config/Codex link
+    run mkdir -p "/goinfre/elel-yak/config/ChatGPT Community"
   '';
 }

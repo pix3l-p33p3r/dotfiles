@@ -5,14 +5,20 @@
 # Usage: goinfre-heal [--check | --force]   (`nix-up` runs --force)
 set -uo pipefail
 mode="${1:-}"
+case "$mode" in ''|--check|--force) ;; *) echo "usage: goinfre-heal [--check | --force]" >&2; exit 2 ;; esac
 GOINFRE="${GOINFRE:-/goinfre/$USER}"
 STAMP="${GOINFRE}/.setup-ok"
 LOG="${GOINFRE}/setup.log"
 host="$(hostname -s)"
-here="$(dirname "$(readlink -f "$0")")"
-# Fresh machine: measured 18.2 GiB Home Manager closure + 2.2 GiB apps + 0.6 GiB theme assets.
-FRESH_NEED_MIB=$((25 * 1024))
-# On top of what Nix reports: AppImages, theme copy, derivations built locally.
+NIXROOT="$GOINFRE/nix"
+CHROOT_BIN="$GOINFRE/bin/nix-user-chroot"
+FLAKE="$HOME/dotfiles-terminal"
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$GOINFRE/xdg-state}"
+export NIX_USER_CONF_FILES="$FLAKE/homes/elel-yak/bootstrap/nix.conf"
+# Fresh machine: about 14 GiB for the profile, 2.2 GiB for off-store apps,
+# and 3 GiB for local builds and the bootstrap. Round up to a whole GiB.
+FRESH_NEED_MIB=$((20 * 1024))
+# On top of what Nix reports: AppImages and derivations built locally.
 HEADROOM_MIB=$((3 * 1024))
 
 # One notification slot: each status replaces the last instead of stacking.
@@ -29,8 +35,48 @@ notify() { # <summary> <body>
   [[ "$out" =~ uint32\ ([0-9]+) ]] && echo "${BASH_REMATCH[1]}" >"$NOTIFY_ID"
 }
 gib() { awk -v m="$1" 'BEGIN { printf "%.1f GiB", m / 1024 }'; }
-free_mib() { df -BM --output=avail /goinfre | tail -1 | tr -dc 0-9; }
-have_nix() { [[ -x "${GOINFRE}/bin/nix-user-chroot" && -d "${GOINFRE}/nix/store" ]]; }
+free_mib() {
+  local mount="$GOINFRE"
+  [[ -d "$mount" ]] || mount="${mount%/*}"
+  df -BM --output=avail "$mount" | tail -1 | tr -dc 0-9
+}
+have_nix() { [[ -x "$CHROOT_BIN" && -d "$NIXROOT/store" && -s "$NIXROOT/var/nix/db/db.sqlite" ]]; }
+
+in_namespace() {
+  if [[ /nix -ef "$NIXROOT" ]]; then
+    "$@"
+  else
+    "$CHROOT_BIN" "$NIXROOT" "$@"
+  fi
+}
+
+with_nix() {
+  in_namespace bash -c '
+    if [[ -r "$HOME/.nix-profile/etc/profile.d/nix.sh" ]]; then
+      . "$HOME/.nix-profile/etc/profile.d/nix.sh"
+    fi
+    for d in "$HOME/.nix-profile/bin" /nix/var/nix/profiles/default/bin /nix/store/*-nix-2.*/bin; do
+      if [[ -x "$d/nix" && -x "$d/nix-env" ]]; then
+        export PATH="$d:$PATH"
+        exec "$@"
+      fi
+    done
+    echo "No working Nix binary in the local store" >&2
+    exit 1
+  ' goinfre-nix "$@"
+}
+
+# Home Manager updates its profile before activation and current-home at the end.
+# A successful manual rollback updates both and is ready on the next login.
+active_generation() {
+  local profiles="$XDG_STATE_HOME/nix/profiles" gen selected
+  [[ -d "$profiles" ]] || profiles="$NIXROOT/var/nix/profiles/per-user/$USER"
+  gen="$(readlink "$XDG_STATE_HOME/home-manager/gcroots/current-home")" || return 1
+  selected="$(readlink -m "$profiles/home-manager")" || return 1
+  [[ "$gen" == "$selected" && "$gen" == /nix/store/*-home-manager-generation &&
+     -d "$NIXROOT/store/${gen##*/}" ]] || return 1
+  printf '%s\n' "$gen"
+}
 
 # A roaming symlink is usable only if its /nix/store target exists in this
 # machine's store. Outside the chroot /nix is absent, so look on goinfre.
@@ -47,12 +93,8 @@ in_store() {
 need_mib() {
   have_nix || { echo "$FRESH_NEED_MIB"; return; }
   local out
-  if ! out="$("${GOINFRE}/bin/nix-user-chroot" "${GOINFRE}/nix" env NIX_USER_CONF_FILES="$HOME/dotfiles-terminal/homes/elel-yak/bootstrap/nix.conf" bash -lc '
-    . "$HOME/.nix-profile/etc/profile.d/nix.sh" 2>/dev/null || true
-    export PATH="$HOME/.nix-profile/bin:/nix/var/nix/profiles/default/bin:$PATH"
-    for d in /nix/store/*-nix-2.*/bin; do command -v nix >/dev/null && break; [[ -x $d/nix ]] && PATH="$d:$PATH"; done
-    cd "$HOME/dotfiles-terminal" && nix build --dry-run .#homeConfigurations.elel-yak.activationPackage
-  ' 2>&1)"; then
+  if ! out="$(with_nix nix build --dry-run "$FLAKE#homeConfigurations.elel-yak.activationPackage" 2>&1)"; then
+    printf '%s\n' "$out" >&2
     echo "goinfre-heal: Nix could not report the download size; assuming a full build" >&2
     echo "$FRESH_NEED_MIB"
     return
@@ -62,6 +104,19 @@ need_mib() {
     END { printf "%d\n", s + h }'
 }
 
+# Serialize the check, preflight, log and switch. Locking on goinfre also
+# separates machines and users when XDG_RUNTIME_DIR is unavailable.
+waited=0
+if [[ "$mode" != --check ]]; then
+  mkdir -p "$GOINFRE" || exit 1
+  exec 9>"$GOINFRE/.setup.lock" || exit 1
+  if ! flock -n 9; then
+    echo "goinfre-heal: waiting for the active setup"
+    flock 9 || exit 1
+    waited=1
+  fi
+fi
+
 ready=0
 reason=""
 if ! have_nix; then
@@ -70,6 +125,8 @@ elif ! in_store "$HOME/.nix-profile" || ! in_store "$HOME/.profile"; then
   reason="your profile points at packages this machine does not have"
 elif [[ ! -f "$STAMP" ]]; then
   reason="the last nix-setup did not finish"
+elif ! active_generation >/dev/null; then
+  reason="Home Manager's selected generation has not finished activation on this machine"
 else
   ready=1
 fi
@@ -84,6 +141,18 @@ else
   [[ "$mode" == --check ]] && exit 1
 fi
 
+# Equivalent overlapping forced requests may reuse the switch that just
+# finished. Include tracked working-tree edits, since Nix consumes those too.
+source_key() {
+  { git -C "$FLAKE" rev-parse HEAD && git -C "$FLAKE" diff --no-ext-diff --no-textconv --binary HEAD --; } |
+    sha256sum | cut -d' ' -f1
+}
+key="$(source_key 2>/dev/null)" || key=""
+if (( waited && ready )) && [[ -n "$key" && "$(sed -n '2p' "$STAMP")" == "$key" ]]; then
+  echo "goinfre-heal: the active setup applied this checkout"
+  exit 0
+fi
+
 need="$(need_mib)"
 if ((free < need)); then
   msg="Only $(gib "$free") free on /goinfre; setup needs about $(gib "$need"). Nothing was built."
@@ -95,15 +164,76 @@ if ((free < need)); then
 fi
 echo "goinfre-heal: about $(gib "$need") needed, $(gib "$free") free. Starting."
 
-# Gate launchers until the rebuild finishes. A forced re-run on a ready
-# machine keeps the stamp: the previous generation still works.
-[[ "$ready" -eq 1 ]] || rm -f "$STAMP"
-mkdir -p "$GOINFRE"
+CHROOT_URL="https://github.com/nix-community/nix-user-chroot/releases/download/2.1.1/nix-user-chroot-bin-2.1.1-x86_64-unknown-linux-musl"
+CHROOT_SHA256="e6daa6a036e00b939531e5c11e6dcd891140813a09964fd12a64112de500fc15"
+NIX_VERSION="2.36.0"
+NIX_INSTALL_SHA256="8388dfd4d3c3a0c2dc79f764d453eafcc244255f47c93c1958f4775af22f0353"
+
+log() { printf '==> %s\n' "$*"; }
+
+fetch_verified() { # <url> <sha256> <dest>
+  curl -fL --retry 3 -o "$3.part" "$1"
+  if ! echo "$2  $3.part" | sha256sum -c --quiet -; then
+    rm -f "$3.part"
+    log "ERROR: checksum mismatch for $1"
+    exit 1
+  fi
+  mv -f "$3.part" "$3"
+}
+
+setup_machine() {
+  mkdir -p "$GOINFRE"/{bin,nix,cache,npm}
+  # nix-user-chroot requires the bind mount to be accessible.
+  [[ "$(stat -c %a "$NIXROOT")" == 755 ]] || chmod 0755 "$NIXROOT"
+
+  if [[ ! -x "$CHROOT_BIN" ]]; then
+    log "Downloading nix-user-chroot 2.1.1"
+    fetch_verified "$CHROOT_URL" "$CHROOT_SHA256" "$CHROOT_BIN"
+    chmod +x "$CHROOT_BIN"
+  fi
+
+  if ! have_nix || ! with_nix bash -c '
+    p="$(readlink -f "$(command -v nix)")" && nix-store --check-validity "${p%/bin/nix}"
+  '; then
+    log "Installing Nix ${NIX_VERSION} into ${NIXROOT}"
+    fetch_verified "https://releases.nixos.org/nix/nix-${NIX_VERSION}/install" "$NIX_INSTALL_SHA256" "$GOINFRE/nix-install"
+    in_namespace sh "$GOINFRE/nix-install" --no-daemon --no-modify-profile
+    rm -f "$GOINFRE/nix-install"
+  fi
+
+  log "Home Manager switch → ${FLAKE}#elel-yak"
+  with_nix bash -ec '
+    cd "$1"
+    installed="$(nix-env -q)"
+    if grep -Fxq "nix-$2" <<< "$installed"; then
+      nix-env --set-flag priority 10 "nix-$2"
+    fi
+    exec nix run .#hm -- switch --flake .#elel-yak -b hm-backup
+  ' goinfre-switch "$FLAKE" "$NIX_VERSION"
+
+  for cache in .cache .npm; do
+    if [[ -L "$HOME/$cache" && "$HOME/$cache" -ef "$GOINFRE/${cache#.}" ]]; then
+      continue
+    fi
+    bash "$FLAKE/homes/elel-yak/modules/offload-directory.sh" "$HOME/$cache" "$GOINFRE/${cache#.}" link
+  done
+  local generation
+  generation="$(active_generation)" || { log "Home Manager generation could not be verified"; return 1; }
+  printf '%s\n%s\n' "$generation" "$key" > "$STAMP.new"
+  mv -fT "$STAMP.new" "$STAMP"
+  log "Done on $host. Goinfre: $GOINFRE"
+}
+
+# A switch can fail after Home Manager changes profiles or linked files.
+# The old stamp must not describe the state left by a partial activation.
+rm -f "$STAMP" || exit 1
 notify "Setting up ${host}" "${reason^}. Fresh machines take about 10 min. Log: ${LOG}"
 start=$SECONDS
-if "${here}/nix-setup" 2>&1 | tee "$LOG"; then
-  notify "${host} is ready" "Setup finished in $(((SECONDS - start) / 60)) min. kitty, cursor and agent work."
-else
+(set -e; setup_machine) 9>&- 2>&1 | tee "$LOG" 9>&-
+result=$?
+if (( result )); then
   notify "Setup failed on ${host}" "See ${LOG}, then run: nix-up"
-  exit 1
+  exit "$result"
 fi
+notify "${host} is ready" "Setup finished in $(((SECONDS - start) / 60)) min. kitty, cursor and agent work."
+exit 0

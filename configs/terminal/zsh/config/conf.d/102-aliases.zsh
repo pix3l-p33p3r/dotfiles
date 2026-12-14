@@ -12,6 +12,7 @@ else
   alias lsa='/bin/ls -lah --color=auto'
   alias ll='/bin/ls -lh --color=auto'
 fi
+alias la='ls -la'
 
 # ── Directory stack ────────────────────────────────────────────────────────
 alias d='dirs -v'
@@ -28,6 +29,7 @@ alias grep="grep --color=auto"
 alias mkdir="mkdir -p"
 
 # ── General shortcuts ──────────────────────────────────────────────────────
+alias gcl='git clone'
 alias o="thunar ."
 alias tm=tmux
 alias path='echo -e ${PATH//:/\\n}'

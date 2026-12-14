@@ -35,11 +35,9 @@ let
     # fails. Force the 64-bit Intel iHD 26.3.5 directory: H.264, VP9, HEVC, AV1.
     # Do not prepend /usr/lib or Ubuntu libc wins and Chrome aborts.
     if [[ -n "''${NIX_USER_CHROOT:-}" && -x "$bin" ]]; then
-      ihd_dri=$(grep -o '/nix/store/[^:]*intel-media-driver-[^:]*' \
-        "$HOME/.nix-profile/bin/nixGLIntel" | head -1)
-      mesa_dir=$(grep -o '/nix/store/[^:]*-mesa-[^:/]*' \
-        "$HOME/.nix-profile/bin/nixGLIntel" | head -1)
-      vk_icds="$mesa_dir/share/vulkan/icd.d/radeon_icd.x86_64.json:$mesa_dir/share/vulkan/icd.d/intel_icd.x86_64.json"
+      ihd_dri="${pkgs.intel-media-driver}/lib/dri"
+      icd_dir="${pkgs.mesa}/share/vulkan/icd.d"
+      vk_icds="$icd_dir/radeon_icd.x86_64.json:$icd_dir/intel_icd.x86_64.json"
       exec "$HOME/.nix-profile/bin/nixGLIntel" \
         /usr/bin/env LIBVA_DRIVER_NAME=iHD LIBVA_DRIVERS_PATH="$ihd_dri" \
         VK_DRIVER_FILES="$vk_icds" VK_ICD_FILENAMES="$vk_icds" \
@@ -167,6 +165,20 @@ in
     ".local/share/applications/cursor.desktop".source = desktopEntry {
       id = "cursor";
       name = "Cursor";
+      comment = "Cursor Agents Window";
+      exec = "cursor";
+      args = " %F";
+      icon = "${home}/${icon256 "co.anysphere.cursor"}";
+      extra = ''
+        Terminal=false
+        StartupWMClass=Cursor
+        Categories=Development;
+        Keywords=cursor;ai;agents;
+      '';
+    };
+    ".local/share/applications/cursor-ide.desktop".source = desktopEntry {
+      id = "cursor-ide";
+      name = "Cursor IDE";
       comment = "The AI Code Editor";
       exec = "cursor-ide";
       args = " %F";
@@ -219,20 +231,24 @@ in
 
   # Chrome ships icons at several sizes; copy whichever exist.
   home.activation.nixChromeIcons = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    iconsChanged=0
     for size in 16 24 32 48 64 128 256; do
-      dest="$HOME/.local/share/icons/hicolor/''${size}x''${size}/apps"
-      run mkdir -p "$dest"
-      run rm -f "$dest/google-chrome.png"
-      if [[ -f "${pkgs.google-chrome}/share/icons/hicolor/''${size}x''${size}/apps/google-chrome.png" ]]; then
-        run cp -L "${pkgs.google-chrome}/share/icons/hicolor/''${size}x''${size}/apps/google-chrome.png" "$dest/google-chrome.png"
-      elif [[ -f /usr/share/icons/hicolor/''${size}x''${size}/apps/google-chrome.png ]]; then
-        run cp -L /usr/share/icons/hicolor/''${size}x''${size}/apps/google-chrome.png "$dest/google-chrome.png"
-      elif [[ -f /opt/google/chrome/product_logo_''${size}.png ]]; then
-        run cp -L /opt/google/chrome/product_logo_''${size}.png "$dest/google-chrome.png"
-      fi
-      run chmod 644 "$dest/google-chrome.png" 2>/dev/null || true
+      rel="''${size}x''${size}/apps/google-chrome.png"
+      dest="$HOME/.local/share/icons/hicolor/$rel"
+      for src in "${pkgs.google-chrome}/share/icons/hicolor/$rel" \
+                 "/usr/share/icons/hicolor/$rel" "/opt/google/chrome/product_logo_''${size}.png"; do
+        [[ -f "$src" ]] || continue
+        if [[ -L "$dest" || ! -f "$dest" ]] || ! cmp -s "$src" "$dest"; then
+          run install -D -m 0644 "$src" "$dest.hm-new.$$"
+          run mv -fT "$dest.hm-new.$$" "$dest"
+          iconsChanged=1
+        fi
+        break
+      done
     done
-    run rm -f "$HOME/.local/share/icons/hicolor/icon-theme.cache"
+    if (( iconsChanged )); then
+      run rm -f "$HOME/.local/share/icons/hicolor/icon-theme.cache"
+    fi
   '';
 
   dconf.settings."org/gnome/shell/extensions/dash-to-dock" = {
@@ -243,6 +259,7 @@ in
   dconf.settings."org/gnome/shell".favorite-apps = [
     "kitty.desktop"
     "cursor.desktop"
+    "cursor-ide.desktop"
     "grok-bot.desktop"
     "org.gnome.Nautilus.desktop"
     "google-chrome.desktop"

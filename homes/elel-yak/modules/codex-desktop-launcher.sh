@@ -1,28 +1,21 @@
 #!/usr/bin/env bash
-# Queue sqlite must live on a real directory. Codex bwrap write-refuses
-# ~/.codex when that path is a symlink into goinfre.
-export GOINFRE="${GOINFRE:-/goinfre/$USER}"
-export CODEX_HOME="${GOINFRE}/codex"
-mkdir -p "$CODEX_HOME"
-if [[ -L "$HOME/.codex" ]]; then
-  rm -f "$HOME/.codex"
-fi
-export SHELL=/bin/bash
-export XDG_DATA_DIRS="${HOME}/.nix-profile/share${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
-for _gs in "${HOME}/.nix-profile/share/gsettings-schemas"/*; do
-  if [[ -d "$_gs" ]]; then
-    XDG_DATA_DIRS="${_gs}:${XDG_DATA_DIRS}"
-  fi
-done
-export XDG_DATA_DIRS
-export GSETTINGS_SCHEMA_DIR="${HOME}/.nix-profile/share/gsettings-schemas/gsettings-desktop-schemas-51.0/glib-2.0/schemas${GSETTINGS_SCHEMA_DIR:+:$GSETTINGS_SCHEMA_DIR}"
-if [[ -d "${HOME}/.nix-profile/etc/fonts" ]]; then
-  export FONTCONFIG_PATH="${HOME}/.nix-profile/etc/fonts:${FONTCONFIG_PATH:-/etc/fonts}"
+set -euo pipefail
+
+if [[ -z "${NIX_USER_CHROOT:-}" || ! /nix -ef "${GOINFRE:-/goinfre/$USER}/nix" ]]; then
+  exec "$HOME/.local/bin/nix-enter" "$HOME/.local/bin/codex-desktop" "$@"
 fi
 
-bin="$HOME/.nix-profile/bin/codex-desktop"
-flags=(--no-sandbox --ignore-gpu-blocklist)
-if [[ -n "${NIX_USER_CHROOT:-}" ]]; then
-  exec "$HOME/.nix-profile/bin/nixGLIntel" "$bin" "${flags[@]}" "$@"
+export GOINFRE="${GOINFRE:-/goinfre/$USER}"
+export CODEX_HOME="${GOINFRE}/codex"
+# Home Manager migrates known links. Preserve links to other profiles.
+if [[ -L "$HOME/.codex" ]]; then
+  echo "codex-desktop: $HOME/.codex is a symlink. Check its target before starting Codex." >&2
+  exit 1
 fi
-exec "$HOME/.local/bin/nix-enter" "$HOME/.local/bin/codex-desktop" "$@"
+mkdir -p "$CODEX_HOME"
+export SHELL=/bin/bash
+export XDG_DATA_DIRS="$HOME/.nix-profile/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+if [[ -d "$HOME/.nix-profile/etc/fonts" ]]; then
+  export FONTCONFIG_PATH="$HOME/.nix-profile/etc/fonts:${FONTCONFIG_PATH:-/etc/fonts}"
+fi
+exec "$HOME/.nix-profile/bin/nixGLIntel" "$HOME/.nix-profile/bin/codex-desktop" "$@"

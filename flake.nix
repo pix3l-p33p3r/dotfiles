@@ -71,9 +71,6 @@
     codex-desktop-linux = {
       url = "github:ilysenko/codex-desktop-linux";
     };
-    # Mesa 24.05 rusticl for 1337 cluster kernel 5.15 (unstable mesa needs 6.11+).
-    # Lazy input — only evaluated by homeConfigurations."elel-yak".
-    nixpkgs-2405.url = "github:NixOS/nixpkgs/nixos-24.05";
     # Prebuilt nix-index database for `comma` (`, pkg`).
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
@@ -87,7 +84,7 @@
     };
   };
   
-  outputs = { self, nixpkgs, nixpkgs-2405, catppuccin, lanzaboote, home-manager, stylix, zen-browser, sops-nix, nixos-catppuccin-plymouth, nur, winapps, nixos-hardware, antigravity, codex-desktop-linux, nix-index-database, nixgl, ... }@inputs: let
+  outputs = { self, nixpkgs, catppuccin, lanzaboote, home-manager, stylix, zen-browser, sops-nix, nixos-catppuccin-plymouth, nur, winapps, nixos-hardware, antigravity, codex-desktop-linux, nix-index-database, nixgl, ... }@inputs: let
     system = "x86_64-linux";
     # Shared overlay list for NixOS and Home Manager. Keep empty unless a
     # local override is still ahead of the pinned nixos-unstable channel.
@@ -102,12 +99,6 @@
       config = nixpkgsConfig;
       overlays = overlays;
     };
-    pkgs2405 = import nixpkgs-2405 {
-      inherit system;
-      config = nixpkgsConfig;
-    };
-
-
   in {
     # ===== NixOS Configuration =====
     nixosConfigurations.alucard = nixpkgs.lib.nixosSystem {
@@ -141,7 +132,7 @@
     homeConfigurations."elel-yak" = home-manager.lib.homeManagerConfiguration {
       inherit pkgs;
       extraSpecialArgs = {
-        inherit inputs self antigravity codex-desktop-linux pkgs2405;
+        inherit inputs self antigravity codex-desktop-linux;
         nixGLIntel = (import nixgl {
           inherit pkgs;
           enable32bits = false;
@@ -153,6 +144,16 @@
         nix-index-database.homeModules.nix-index
         { programs.nix-index-database.comma.enable = true; }
       ];
+    };
+
+    # Project tools share the desktop's nixpkgs pin and load on demand.
+    devShells.${system} = {
+      rust = pkgs.mkShell { packages = with pkgs; [ rustc cargo rustfmt clippy rust-analyzer pkg-config ]; };
+      go = pkgs.mkShell { packages = with pkgs; [ go gopls ]; };
+      zig = pkgs.mkShellNoCC { packages = with pkgs; [ zig zls ]; };
+      clang = pkgs.mkShell.override { stdenv = pkgs.llvmPackages.stdenv; } {
+        packages = [ pkgs.clang-tools ];
+      };
     };
 
     # Convenience: nix run .#hm -- switch --flake .#elel-yak

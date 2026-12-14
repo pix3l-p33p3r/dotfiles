@@ -13,14 +13,6 @@ export PATH="$HOME/.local/bin:$HOME/.nix-profile/bin:$GOINFRE/apps/kitty/kitty.a
 # Lean toolchains → goinfre. Wipe with: toolchain-gc lean
 export ELAN_HOME="${GOINFRE}/elan"
 export NIX_GOINFRE=1
-# ~/.elan → goinfre ELAN_HOME (never store multi-GB toolchains on ~5G home).
-if [[ ! -L "$HOME/.elan" ]] || [[ "$(command readlink -f "$HOME/.elan" 2>/dev/null || true)" != "$(command readlink -f "$ELAN_HOME" 2>/dev/null || true)" ]]; then
-  mkdir -p "$ELAN_HOME" 2>/dev/null || true
-  if [[ -e "$HOME/.elan" && ! -L "$HOME/.elan" ]]; then
-    command rm -rf "$HOME/.elan"
-  fi
-  command ln -sfn "$ELAN_HOME" "$HOME/.elan"
-fi
 
 if [[ -f "$ZDOTDIR/.zshenv" ]]; then
   . "$ZDOTDIR/.zshenv"
@@ -28,20 +20,11 @@ fi
 
 # Enter goinfre nix once. /proc/1/ns is unreadable here, so compare mount
 # identities: inside the chroot, /nix and $GOINFRE/nix are the same directory.
-_nix_here=0
-if [[ -d /nix/store && -d "$GOINFRE/nix/store" ]]; then
-  _a="$(command stat -c '%d:%i' /nix 2>/dev/null || true)"
-  _b="$(command stat -c '%d:%i' "$GOINFRE/nix" 2>/dev/null || true)"
-  if [[ -n "$_a" && "$_a" == "$_b" ]]; then
-    _nix_here=1
-  fi
-fi
-if [[ -o interactive && "$_nix_here" -eq 0 && -z "${NIX_ENTER_SKIP:-}" ]]; then
+if [[ -o interactive && -z "${NIX_ENTER_SKIP:-}" ]] &&
+   [[ ! -d /nix/store || ! /nix -ef "$GOINFRE/nix" ]]; then
   # Without a chroot, `exec nix-enter` exits and takes the terminal with it.
   if [[ -x "$GOINFRE/bin/nix-user-chroot" && -d "$GOINFRE/nix/store" && -x "$HOME/.local/bin/nix-enter" ]]; then
-    unset _nix_here _a _b
     exec "$HOME/.local/bin/nix-enter"
   fi
   print -u2 "goinfre has no Nix on ${HOST%%.*} yet; it is rebuilding in the background (or run: nix-up). Progress: tail -f $GOINFRE/setup.log"
 fi
-unset _nix_here _a _b

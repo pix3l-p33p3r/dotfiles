@@ -213,7 +213,25 @@ vim.lsp.config.eslint = {
 vim.lsp.config.nixd = {
 	cmd = { "nixd" },
 	filetypes = { "nix" },
-	root_markers = { "flake.nix", "git" },
+	root_markers = { "flake.nix", "devenv.nix", ".git" },
+	settings = {
+		nixd = {
+			nixpkgs = {
+				expr = 'import (builtins.getFlake "/home/elel-yak/dotfiles-terminal").inputs.nixpkgs { }',
+			},
+			formatting = {
+				command = { "nixfmt" },
+			},
+			options = {
+				nixos = {
+					expr = '(builtins.getFlake "/home/elel-yak/dotfiles-terminal").nixosConfigurations.alucard.options',
+				},
+				home_manager = {
+					expr = '(builtins.getFlake "/home/elel-yak/dotfiles-terminal").homeConfigurations."elel-yak".options',
+				},
+			},
+		},
+	},
 }
 
 vim.lsp.config.html = {
