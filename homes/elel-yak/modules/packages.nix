@@ -1,22 +1,7 @@
 { pkgs, ... }:
 let
   kubernetesTuis = pkgs.callPackage ../../../configs/devops/kubernetes-tuis.nix { };
-  grokVersion = "2.0.15";
-  agentHost = pkgs.fetchurl {
-    url = "https://x.ai/cli/unified/agent-host-${grokVersion}-linux-x86_64";
-    executable = true;
-    # fetchurl hashes executable files as NARs. Upstream's .sha256 for the raw file is
-    # 20ffe0ce67642d8e24092ec0e63d7ae0c3108c8aaf804f929066a63f583cf7cf.
-    hash = "sha256-GT0akNKwfNayVbLcG82tS0D68lqKFllJsvivHp8LcZ8=";
-  };
-  grok = pkgs.writeShellScript "grok-agent" ''
-    export GROK_DISABLE_AUTOUPDATER=1
-    exec ${agentHost} "$@"
-  '';
-  grokAgent = pkgs.linkFarm "grok-agent-${grokVersion}" (map (name: {
-    name = "bin/${name}";
-    path = grok;
-  }) [ "agent-host" "agent" "cursor-agent" "grok" ]);
+  grokAgent = pkgs.callPackage ../../../pkgs/grok-agent.nix { };
 in
 {
   home.packages = with pkgs; [
@@ -64,6 +49,7 @@ in
     gping
     curl
     wget
+    android-tools # adb / fastboot
 
     grokAgent
 

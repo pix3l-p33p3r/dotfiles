@@ -29,7 +29,10 @@ plug "zsh-users/zsh-history-substring-search"
 plug "jeffreytse/zsh-vi-mode"
 plug "wazum/zsh-directory-dot-expansion"
 plug "hlissner/zsh-autopair"
-plug "kutsan/zsh-system-clipboard"
+# Phone Terminal has no wl-copy/xclip. Loading the plugin only prints an error.
+if command -v wl-copy >/dev/null || command -v xclip >/dev/null || command -v xsel >/dev/null || command -v pbcopy >/dev/null; then
+  plug "kutsan/zsh-system-clipboard"
+fi
 # Must load before calc — calc defines alias '=' which breaks highlighter bootstrap
 plug "zsh-users/zsh-syntax-highlighting"
 plug "arzzen/calc.plugin.zsh"
