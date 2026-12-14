@@ -36,6 +36,7 @@
           p.markdown
           p.nasm
           p.nginx
+          p.nix
           p.objdump
           p.passwd
           p.proto
@@ -112,6 +113,8 @@
       # |                            FORMATTERS                                   |
       # ============================================================================
       nixfmt # Nix formatter
+      statix # Nix linter
+      deadnix # Nix dead-code linter
       prettier # JavaScript/TypeScript formatter
       prettierd # Prettier daemon
       black # Python formatter

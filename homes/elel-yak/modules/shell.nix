@@ -10,6 +10,13 @@ let
       value.source = p;
     }) (lib.filesystem.listFilesRecursive zshConfig)
   );
+  grokLauncher = {
+    source = pkgs.writeText "grok-agent-launcher" ''
+      #!/usr/bin/env bash
+      exec "$HOME/.local/bin/nix-enter" "$HOME/.nix-profile/bin/agent-host" "$@"
+    '';
+    executable = true;
+  };
   bin = name: source: {
     ".local/bin/${name}" = {
       inherit source;
@@ -38,6 +45,12 @@ in
 
   home.hostFiles =
     zshConfigFiles
+    // lib.genAttrs [
+      ".local/bin/agent"
+      ".local/bin/grok"
+      ".local/bin/cursor-agent"
+      ".grok/bin/agent-host"
+    ] (_: grokLauncher)
     // {
       ".config/zsh/plugins.zsh".source = zshPlugins.init;
       ".zshenv".source = ./zshenv;
@@ -55,8 +68,9 @@ in
     // bin "mpv" ./mpv-launcher.sh
     // bin "kitty" ./kitty-launcher.sh
     // bin "kitten" ./kitten-launcher.sh
+    // bin "kicad-cli" ./kicad-cli-launcher.sh
     // bin "cursor" ./cursor-launcher.sh
-    // bin "cursor-ide" ./cursor-launcher.sh
+    // bin "cursor-ide" ./cursor-ide-launcher.sh
     // bin "grok-bot" ./grok-bot-launcher.sh
     // bin "yazi" ./yazi-launcher.sh
     // bin "toolchain-gc" ./toolchain-gc.sh;
@@ -81,5 +95,7 @@ in
   programs.direnv = {
     enable = true;
     nix-direnv.enable = true;
+    # Hook lives in configs/terminal/zsh/config/conf.d/900-startup.zsh (PATH-safe).
+    enableZshIntegration = false;
   };
 }

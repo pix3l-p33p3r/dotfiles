@@ -29,21 +29,25 @@ in
 
   config.home.activation.hostFiles = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     hostFilesState="$HOME/.local/state/hm-host-files"
-    if [[ -f "$hostFilesState" ]]; then
+    if [[ -f "$hostFilesState" ]] && ! cmp -s ${manifest} "$hostFilesState"; then
       while IFS= read -r rel; do
-        grep -qxF -- "$rel" ${manifest} || run rm -f "$HOME/$rel"
-      done < "$hostFilesState"
+        run rm -f -- "$HOME/$rel"
+      done < <(LC_ALL=C comm -23 "$hostFilesState" ${manifest})
     fi
-    ${lib.concatMapStrings (
-      f:
-      let
-        dest = ''"$HOME/"${lib.escapeShellArg f.dest}'';
-      in
-      ''
-        run install -D -m ${if f.executable then "755" else "644"} "${f.source}" ${dest}.hm-new
-        run mv -f ${dest}.hm-new ${dest}
-      ''
-    ) files}
-    run install -D -m 644 ${manifest} "$hostFilesState"
+
+    installHostFile() {
+      local src="$1" dest="$2" mode="$3"
+      if [[ ! -L "$dest" && -f "$dest" ]] &&
+         [[ "$(stat -c %a -- "$dest")" == "$mode" ]] && cmp -s -- "$src" "$dest"; then
+        return
+      fi
+      run install -D -m "$mode" -T -- "$src" "$dest.hm-new"
+      run mv -fT -- "$dest.hm-new" "$dest"
+    }
+    ${lib.concatMapStrings (f: ''
+      installHostFile "${f.source}" "$HOME/"${lib.escapeShellArg f.dest} ${if f.executable then "755" else "644"}
+    '') files}
+    installHostFile ${manifest} "$hostFilesState" 644
+    unset -f installHostFile
   '';
 }

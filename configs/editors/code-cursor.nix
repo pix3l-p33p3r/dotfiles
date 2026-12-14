@@ -2,18 +2,18 @@
 
 let
   pname = "cursor";
-  version = "3.33.23";
+  version = "3.34.8";
   # Stable. To bump: GET
   # https://api2.cursor.sh/updates/api/download/stable/linux-x64/cursor
   # Do not pass Chromium switches Cursor does not list. 3.33 throws
   # Object.onUnknownOption, and a closed stderr turns that warn into
   # the "write EPIPE" main-process dialog. GPU flags stay off the argv;
   # --no-sandbox stays, because this kernel has no setuid chrome-sandbox.
-  commit = "2e11a4762cfadb754c867325465bb36973a214ed";
+  commit = "c46d33c724e6701d300a14fedf90b9b3af416377";
 
   src = fetchurl {
     url = "https://downloads.cursor.com/production/${commit}/linux/x64/Cursor-${version}-x86_64.AppImage";
-    hash = "sha256-OUxFphI3ihFnW5zZQ0wxkWMbFzQhNcIPOaEMjmSuBDw=";
+    hash = "sha256-WaGcZ/6DcXJPlCLOMzCH86TIqYRxcH7dmToC6+JZmKM=";
   };
 
   appimageContents = appimageTools.extract {

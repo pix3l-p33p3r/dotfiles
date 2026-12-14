@@ -20,6 +20,7 @@ return {
 					"lua",
 					"luadoc",
 					"markdown",
+					"nix",
 					"python",
 					"rust",
 					"vim",

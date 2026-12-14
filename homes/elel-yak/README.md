@@ -28,7 +28,7 @@ Deliberate exceptions:
 
 - Launchers and shell startup files live in the roaming home directory so they work before the local store is ready. Desktop assets use the store's host-visible path on goinfre.
 - `nix-setup` is a script because it runs before Nix exists.
-- `antigravity-ide` patches its FHS wrapper at launch (parcel watcher stub).
+- Antigravity IDE uses the pinned Parcel WASM watcher inside its FHS wrapper.
 - State is not managed: shell history, app data and caches live on goinfre.
 
 ## New machine or wiped goinfre
@@ -44,7 +44,7 @@ opens `gnome-terminal` and other launchers tell you setup is in progress.
 before plugins or Nix do.
 
 Both `nix-up` and the login check refuse to start when `/goinfre` lacks space:
-25 GiB on a fresh machine, otherwise Nix's own `--dry-run` download size + 3 GiB.
+20 GiB on a fresh machine, otherwise Nix's own `--dry-run` download size + 3 GiB.
 Free space with `clean` (Nix garbage collection), then run `nix-up` again.
 
 ## What it shares from the NixOS base (`configs/`)
@@ -53,6 +53,9 @@ Free space with `clean` (Nix garbage collection), then run `nix-up` again.
 - `configs/development/git.nix` (with `commit.gpgsign = false` override on cluster)
 - Catppuccin Mocha Lavender via `catppuccin.homeModules.catppuccin` (`bat`, `btop`, `eza`, `fzf`, `tmux`, `atuin`, `lazygit`)
 - `programs.atuin`
+
+Ordinary `clean` keeps rollback generations. A fresh Neovim session can edit offline.
+Use `:Lazy install` when you want the plugins from the tracked lockfile.
 
 ## Cluster-specific deviations
 

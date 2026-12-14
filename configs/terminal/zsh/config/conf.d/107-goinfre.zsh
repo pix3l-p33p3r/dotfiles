@@ -12,10 +12,6 @@ nix-setup() { command nix-setup "$@"; }
 nsh() { nix-enter "$@"; }
 nrs() { echo "not on NixOS — use: nix-up / nix-enter" >&2; return 1; }
 hms() { echo "not on NixOS — edit ~/dotfiles-terminal then: nix-up" >&2; return 1; }
-update() { nix-enter nix flake update --flake "$HOME/nix-config" "$@"; }
-check() { nix-enter nix flake check "$HOME/nix-config" "$@"; }
-clean() { nix-enter nix-collect-garbage -d "$@"; }
-
-# Prefer goinfre apps
-alias cursor='cursor'
-alias kitty='kitty'
+update() { nix-enter nix flake update --flake "$HOME/dotfiles-terminal" "$@"; }
+check() { nix-enter nix build --no-link "$HOME/dotfiles-terminal#homeConfigurations.elel-yak.activationPackage" "$@"; }
+clean() { nix-enter nix-collect-garbage "$@"; }

@@ -26,6 +26,6 @@ Wired already: `Matrix`, `Computor-v2`, `Ready-Set-Boole-`, `Ready-Set-Boole-Lea
 ```bash
 toolchain-gc status
 toolchain-gc lean     # wipe hynix Lean toolchains
-toolchain-gc rust     # drop .devenv roots + nix-collect-garbage -d
+toolchain-gc rust     # release the current project's environment
 toolchain-gc all
 ```

@@ -1,5 +1,7 @@
 # Nix flake development
 .envrc
+!templates/devenv-rust/.envrc
+!templates/devenv-lean/.envrc
 
 # nixos-facter dumps (4k+ lines, not part of the NixOS closure)
 machines/**/facter.json

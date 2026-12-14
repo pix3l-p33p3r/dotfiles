@@ -35,12 +35,12 @@ in
   # Relative links within the store resolve under both /nix and its host mount.
   home.activation.catppuccinGnomeTheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     link_asset() {
-      [[ -L "$2" && "$2" -ef "$1" ]] || ln -sfnT "$1" "$2"
+      [[ -L "$2" && "$2" -ef "$1" ]] || run ln -sfnT "$1" "$2"
     }
 
     assets="/goinfre/elel-yak/desktop-theme"
     link_asset "/goinfre/elel-yak${desktopAssets}" "$assets"
-    mkdir -p "$HOME/.local/share/icons" "$HOME/.local/share/fonts" "$HOME/.config/gtk-4.0"
+    run mkdir -p "$HOME/.local/share/icons" "$HOME/.local/share/fonts" "$HOME/.config/gtk-4.0"
     if [[ -d "$HOME/.themes" && ! -L "$HOME/.themes" ]]; then
       for dir in "$assets/themes/"*; do
         link_asset "$dir" "$HOME/.themes/$(basename "$dir")"
@@ -55,7 +55,7 @@ in
       link_asset "$assets/icons/$name" "$HOME/.local/share/icons/$name"
     done
     link_asset "$assets/fonts" "$HOME/.local/share/fonts/catppuccin-nerd"
-    /usr/bin/fc-cache "$HOME/.local/share/fonts"
+    run /usr/bin/fc-cache "$HOME/.local/share/fonts"
   '';
 
   # Host GTK apps and fontconfig read these outside the chroot.

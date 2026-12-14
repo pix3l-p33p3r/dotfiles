@@ -10,8 +10,8 @@ GOINFRE_RUSTUP="$GOINFRE_DIR/rustup"
 usage() {
   echo "usage: toolchain-gc {lean|rust|nix|all|status}"
   echo "  lean   — wipe elan toolchains (hynix + leftover goinfre)"
-  echo "  rust   — drop .devenv/.direnv GC roots here + nix-collect-garbage -d"
-  echo "  nix    — prune old generations, run nix-collect-garbage -d, nix store optimise, and clear regenerable caches"
+  echo "  rust   — remove .devenv/.direnv in the current project"
+  echo "  nix    — collect unreferenced Nix store paths (keep rollback generations)"
   echo "  all    — lean + rust + nix"
   echo "  status — disk use of home, goinfre, and toolchain dirs"
 }
@@ -33,35 +33,11 @@ gc_lean() {
 gc_rust() {
   echo "dropping local devenv/direnv roots…"
   rm -rf .devenv .direnv
-  if command -v nix-collect-garbage >/dev/null; then
-    nix-collect-garbage -d
-  else
-    echo "nix-collect-garbage not found" >&2
-  fi
-  if [[ -d "$GOINFRE_RUSTUP" ]]; then
-    rm -rf "$GOINFRE_RUSTUP"
-    echo "removed $GOINFRE_RUSTUP"
-  fi
 }
 
 gc_nix() {
-  echo "pruning stale build roots and regenerable caches…"
-  rm -rf /tmp/home-manager-build.* \
-    "$GOINFRE_DIR/cache/google-chrome" \
-    "$GOINFRE_DIR/cache/nix/tarball-cache-v2" \
-    "$GOINFRE_DIR/codex/.tmp" 2>/dev/null || true
-  if command -v home-manager >/dev/null; then
-    home-manager expire-generations "-0 days" 2>/dev/null || true
-  fi
-  if command -v nix-collect-garbage >/dev/null; then
-    nix-collect-garbage -d
-  else
-    echo "nix-collect-garbage not found" >&2
-  fi
-  if command -v nix >/dev/null; then
-    echo "optimising nix store (hard-linking duplicates)…"
-    nix store optimise 2>/dev/null || true
-  fi
+  echo "collecting unreferenced Nix store paths…"
+  nix-collect-garbage
 }
 
 cmd="${1:-}"

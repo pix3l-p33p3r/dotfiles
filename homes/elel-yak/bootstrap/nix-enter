@@ -5,15 +5,6 @@ GOINFRE="${GOINFRE:-/goinfre/$USER}"
 CHROOT="${GOINFRE}/bin/nix-user-chroot"
 NIXROOT="${GOINFRE}/nix"
 
-already_in() {
-  [[ -n "${NIX_USER_CHROOT:-}" ]] && return 0
-  # Different user namespace from pid 1 ⇒ already inside nix-user-chroot (or similar)
-  local self init
-  self=$(readlink /proc/self/ns/user 2>/dev/null || true)
-  init=$(readlink /proc/1/ns/user 2>/dev/null || true)
-  [[ -n "$self" && -n "$init" && "$self" != "$init" ]]
-}
-
 run_inside() {
   export NIX_USER_CHROOT=1
   export GOINFRE
@@ -39,8 +30,7 @@ run_inside() {
   exec "$@"
 }
 
-if already_in; then
-  export NIX_USER_CHROOT=1
+if [[ /nix -ef "$NIXROOT" ]]; then
   run_inside "$@"
 fi
 
@@ -62,37 +52,12 @@ if [[ ! -d "$NIXROOT/store" ]]; then
   echo "Nix store missing: $NIXROOT — run goinfre-heal" >&2
   exit 1
 fi
-if [[ $# -eq 0 ]]; then
-  exec "$CHROOT" "$NIXROOT" bash -lc '
-    export NIX_USER_CHROOT=1
-    export GOINFRE
-    [ -f "$HOME/.nix-profile/etc/profile.d/nix.sh" ] && . "$HOME/.nix-profile/etc/profile.d/nix.sh"
-    export XDG_CACHE_HOME="$GOINFRE/cache"
-    export npm_config_cache="$GOINFRE/npm"
-    export CODEX_HOME="${CODEX_HOME:-$GOINFRE/codex}"
-    export PATH="$HOME/.local/bin:$GOINFRE/apps/kitty/kitty.app/bin:$GOINFRE/apps/kitty/bin:${PATH:-}"
-    mkdir -p "$CODEX_HOME" 2>/dev/null || true
-    install -d -m 700 "/nix/tmp/codex-daemon-${UID:-$(id -u)}" "/tmp/codex-daemon-${UID:-$(id -u)}" 2>/dev/null || true
-    if [[ -x "$HOME/.nix-profile/bin/zsh" ]]; then
-      export SHELL="$HOME/.nix-profile/bin/zsh"
-    fi
-    exec "${SHELL:-zsh}" -l
-  '
-else
-  quoted=
-  for a in "$@"; do
-    quoted+=$(printf '%q ' "$a")
-  done
-  exec "$CHROOT" "$NIXROOT" bash -lc "
-    export NIX_USER_CHROOT=1
-    export GOINFRE
-    [ -f \"\$HOME/.nix-profile/etc/profile.d/nix.sh\" ] && . \"\$HOME/.nix-profile/etc/profile.d/nix.sh\"
-    export XDG_CACHE_HOME=\"\$GOINFRE/cache\"
-    export npm_config_cache=\"\$GOINFRE/npm\"
-    export CODEX_HOME=\"\${CODEX_HOME:-\$GOINFRE/codex}\"
-    export PATH=\"\$HOME/.local/bin:\$GOINFRE/apps/kitty/kitty.app/bin:\$GOINFRE/apps/kitty/bin:\${PATH:-}\"
-    mkdir -p \"\$CODEX_HOME\" 2>/dev/null || true
-    install -d -m 700 \"/nix/tmp/codex-daemon-\${UID:-\$(id -u)}\" \"/tmp/codex-daemon-\${UID:-\$(id -u)}\" 2>/dev/null || true
-    exec $quoted
-  "
-fi
+# The same script sets up the environment on both entry paths. Pass the
+# command as argv, including empty arguments and shell metacharacters.
+exec "$CHROOT" "$NIXROOT" bash -lc '
+  if [[ ! /nix -ef "$GOINFRE/nix" ]]; then
+    echo "nix-enter: the requested store was not mounted" >&2
+    exit 1
+  fi
+  exec "$@"
+' nix-enter "$(readlink -f -- "$0")" "$@"

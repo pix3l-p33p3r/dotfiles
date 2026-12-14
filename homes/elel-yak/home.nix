@@ -92,39 +92,27 @@
   # Keep heavy IDE/agent dirs on goinfre so the 4.7G $HOME never fills up.
   home.activation.goinfreOffload = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     offload() {
-      local src="$1" dst="$2"
-      if [ -L "$src" ]; then
-        # The home link roams, but its goinfre destination is per machine.
-        if [ ! -e "$src" ] && [ "$(readlink "$src")" = "$dst" ]; then
-          mkdir -p "$dst"
-        fi
-        return 0
-      fi
-      if [ "''${3:-}" = busy ]; then return 0; fi
-      if [ -d "$src" ]; then
-        chmod -R u+w "$src" 2>/dev/null || true
-        mkdir -p "$(dirname "$dst")"
-        if [ -d "$dst" ]; then
-          cp -af "$src/." "$dst/" || return 1
-          rm -rf "$src"
-        else
-          mv "$src" "$dst"
-        fi
-        ln -sfn "$dst" "$src"
-      elif [ ! -e "$src" ] && [ -d "$dst" ]; then
-        mkdir -p "$(dirname "$src")"
-        ln -sfn "$dst" "$src"
-      fi
+      if [[ ''${3:-} == busy && -d $1 && ! -L $1 ]]; then return 0; fi
+      run bash ${./modules/offload-directory.sh} "$1" "$2"
     }
     cursor_state=idle
-    if pgrep -f '(/Cursor|cursor-ide)' >/dev/null 2>&1; then cursor_state=busy; fi
+    if /usr/bin/pgrep -u "$UID" -f '(/Cursor|cursor-ide)' >/dev/null; then cursor_state=busy; fi
     offload "$HOME/.config/Cursor" "/goinfre/elel-yak/config/Cursor" "$cursor_state"
     offload "$HOME/.config/cursor/chats" "/goinfre/elel-yak/config/cursor-chats" "$cursor_state"
     offload "$HOME/.cursor/plugins" "/goinfre/elel-yak/cursor/plugins" "$cursor_state"
     offload "$HOME/.cursor/projects" "/goinfre/elel-yak/cursor/projects" "$cursor_state"
     offload "$HOME/.cursor/extensions" "/goinfre/elel-yak/cursor/extensions" "$cursor_state"
-    mkdir -p "/goinfre/elel-yak/elan"
+    run mkdir -p "/goinfre/elel-yak/elan"
     offload "$HOME/.elan" "/goinfre/elel-yak/elan"
+    offload "$HOME/.gemini" "/goinfre/elel-yak/gemini"
     offload "$HOME/.gemini/bin" "/goinfre/elel-yak/gemini-bin"
+    offload "$HOME/.oh-my-zsh" "/goinfre/elel-yak/oh-my-zsh"
+    offload "$HOME/.config/Grok Bot" "/goinfre/elel-yak/config/Grok-Bot"
+    offload "$HOME/.grok/downloads" "/goinfre/elel-yak/grok/downloads"
+    offload "$HOME/.grok/marketplace-cache" "/goinfre/elel-yak/grok/marketplace-cache"
+    # Chrome locks its profile while running.
+    if ! /usr/bin/pgrep -u "$UID" -f '/google/chrome/chrome' >/dev/null 2>&1; then
+      offload "$HOME/.config/google-chrome" "/goinfre/elel-yak/config/google-chrome"
+    fi
   '';
 }

@@ -1,27 +1,11 @@
 #!/usr/bin/env bash
-# Update Antigravity IDE from github:Hy4ri/antigravity-flake + refresh 1337 parcel stub.
-# Usage: agy-ide-update
+# Update the pinned Antigravity input, then use the same switch as nix-up.
 set -euo pipefail
 
-FLAKE="${HM_FLAKE:-$HOME/dotfiles-terminal}"
-GOINFRE="${GOINFRE:-/goinfre/$USER}"
-FIX="$GOINFRE/agy-fix"
-
-# Outside goinfre nix chroot → re-enter once.
-if [[ -x "$HOME/.local/bin/nix-enter" ]]; then
-  a="$(command stat -c '%d:%i' /nix 2>/dev/null || true)"
-  b="$(command stat -c '%d:%i' "$GOINFRE/nix" 2>/dev/null || true)"
-  if [[ -z "$a" || "$a" != "$b" ]]; then
-    exec "$HOME/.local/bin/nix-enter" "$HOME/.local/bin/agy-ide-update" "$@"
-  fi
+if [[ -z "${NIX_USER_CHROOT:-}" || ! /nix -ef "${GOINFRE:-/goinfre/$USER}/nix" ]]; then
+  exec "$HOME/.local/bin/nix-enter" "$HOME/.local/bin/agy-ide-update" "$@"
 fi
 
-echo "==> nix flake lock --update-input antigravity"
-nix flake lock --update-input antigravity --flake "$FLAKE"
-
-echo "==> home-manager switch --flake $FLAKE#elel-yak"
-home-manager switch --flake "$FLAKE#elel-yak"
-
-rm -f "$FIX/stamp"
-echo "==> done. Next: antigravity-ide <folder>"
-echo "    (parcel stub refreshes on next launch)"
+flake="$HOME/dotfiles-terminal"
+nix flake update antigravity --flake "$flake"
+exec "$flake/homes/elel-yak/bootstrap/goinfre-heal" --force

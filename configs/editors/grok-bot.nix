@@ -2,15 +2,15 @@
 
 let
   pname = "grok-bot";
-  version = "1.3.0";
+  version = "1.11.0";
   # Cursor/xAI stable build id. To bump: GET
   # https://api2.cursor.sh/updates/api/download/stable/linux-x64/sand
   # then replace version, commit, and sha256.
-  commit = "bfb372966cec77c6ec2750957965f2a2268da17d";
+  commit = "01cdb5240ce35b5568f47d850ee95710c93903cf";
 
   src = fetchurl {
     url = "https://downloads.cursor.com/grokbot/stable/${commit}/linux/x64/Grok_Bot_${version}.AppImage";
-    sha256 = "sha256-XXL/SBLjND6wBTk626akzY5Qgjm1giLWkZzgQmeYNeY=";
+    sha256 = "sha256-/LZXxr/Cx1BgZiIdWzJQrhMgRymjbxcssMAiqoRbNAs=";
   };
 
   appimageContents = appimageTools.extract {

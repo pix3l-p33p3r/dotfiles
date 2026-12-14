@@ -2,6 +2,34 @@
 let
   system = pkgs.stdenv.hostPlatform.system;
   agy = antigravity.packages.${system};
+  schemas = import ./desktop-schemas.nix { inherit pkgs; };
+  ideModules = "${agy.antigravity-ide}/opt/antigravity/resources/app/node_modules";
+  # The native addon crashes inside the cluster's nested FHS namespace. Parcel's
+  # matching upstream WASM build uses fs.watch and implements its snapshot API.
+  watcherArchive = pkgs.fetchurl {
+    url = "https://registry.npmjs.org/@parcel/watcher-wasm/-/watcher-wasm-2.5.1.tgz";
+    hash = "sha512-RJxlQQLkaMMIuWRozy+z2vEqbaQlCuaCgVZIUCzQLYggY22LZbP5Y1+ia+FD724Ids9e+XIyOLXLrLgQSHIthw==";
+  };
+  watcher = pkgs.runCommand "antigravity-parcel-watcher-wasm" { } ''
+    test -f ${ideModules}/@parcel/watcher/package.json
+    test -f ${ideModules}/micromatch/package.json
+    test -f ${ideModules}/is-glob/package.json
+    mkdir "$out"
+    tar -xzf ${watcherArchive} --strip-components=1 -C "$out"
+    # The IDE uses a default ESM import. Parcel's CommonJS entry supports
+    # that import as well as require(), matching the native package.
+    echo '{"name":"@parcel/watcher","main":"index.cjs"}' > "$out/package.json"
+  '';
+  ide = agy.antigravity-fhs.overrideAttrs (old: {
+    # Inside FHS the host timezone symlink can point outside /usr/share.
+    extraPreBwrapCmds = (old.extraPreBwrapCmds or "") + ''
+      etc_ignored+=(/etc/localtime)
+    '';
+    extraBwrapArgs = (old.extraBwrapArgs or [ ]) ++ [
+      "--ro-bind-try /etc/localtime /etc/localtime"
+      "--ro-bind ${watcher} ${ideModules}/@parcel/watcher"
+    ];
+  });
   # Same cluster flags as Chrome: no setuid sandbox, GPU on.
   # Do not pass ozone-platform-hint — Electron 39 rejects it as unknown.
   flags = [
@@ -22,6 +50,7 @@ let
       nativeBuildInputs = [ pkgs.makeWrapper ];
       postBuild = ''
         wrapProgram "$out/bin/${bin}" \
+          --set GSETTINGS_SCHEMA_DIR ${schemas} \
           ${lib.concatMapStringsSep " " (f: "--add-flags ${lib.escapeShellArg f}") flags}
       '';
     };
@@ -35,7 +64,7 @@ in
     })
     (wrap {
       name = "antigravity-ide";
-      package = agy.antigravity-fhs;
+      package = ide;
       bin = "antigravity-ide";
     })
   ];
@@ -47,7 +76,7 @@ in
       executable = true;
     };
     ".local/bin/antigravity-ide" = {
-      source = ./antigravity-ide-launcher.sh;
+      source = pkgs.replaceVars ./antigravity-ide-launcher.sh { inherit ide schemas; };
       executable = true;
     };
     ".local/bin/agy-ide-update" = {
@@ -59,18 +88,7 @@ in
 
   # IDE user data + extensions live on goinfre (home is ~5G).
   home.activation.antigravityLaunchers = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    mkdir -p /goinfre/elel-yak/antigravity-ide "/goinfre/elel-yak/config/Antigravity IDE"
-    # Symlink heavy IDE dirs onto goinfre if still real directories.
-    if [ -d "$HOME/.antigravity-ide" ] && [ ! -L "$HOME/.antigravity-ide" ]; then
-      cp -a "$HOME/.antigravity-ide/." /goinfre/elel-yak/antigravity-ide/ 2>/dev/null || true
-      rm -rf "$HOME/.antigravity-ide"
-    fi
-    ln -sfn /goinfre/elel-yak/antigravity-ide "$HOME/.antigravity-ide"
-    if [ -d "$HOME/.config/Antigravity IDE" ] && [ ! -L "$HOME/.config/Antigravity IDE" ]; then
-      mkdir -p "/goinfre/elel-yak/config/Antigravity IDE"
-      cp -a "$HOME/.config/Antigravity IDE/." "/goinfre/elel-yak/config/Antigravity IDE/" 2>/dev/null || true
-      rm -rf "$HOME/.config/Antigravity IDE"
-    fi
-    ln -sfn "/goinfre/elel-yak/config/Antigravity IDE" "$HOME/.config/Antigravity IDE"
+    run bash ${./offload-directory.sh} "$HOME/.antigravity-ide" /goinfre/elel-yak/antigravity-ide link
+    run bash ${./offload-directory.sh} "$HOME/.config/Antigravity IDE" "/goinfre/elel-yak/config/Antigravity IDE" link
   '';
 }
