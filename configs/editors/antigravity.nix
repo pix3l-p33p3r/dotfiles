@@ -30,17 +30,25 @@ let
       paths = [ package ];
       nativeBuildInputs = [ pkgs.makeWrapper ];
       postBuild = ''
-        wrapProgram "$out/bin/${bin}" \
+        wrapBin="$out/bin/${bin}"
+        if [ ! -e "$wrapBin" ] && [ -e "$out/bin/antigravity-app" ]; then
+          wrapBin="$out/bin/antigravity-app"
+        fi
+        wrapProgram "$wrapBin" \
           ${lib.concatMapStringsSep " " (f: "--add-flags ${lib.escapeShellArg f}") electronFlags}
+        if [ ! -e "$out/bin/${name}" ]; then
+          ln -s "$(basename "$wrapBin")" "$out/bin/${name}"
+        fi
       '';
       meta = package.meta // {
-        mainProgram = bin;
+        mainProgram = name;
       };
     };
 
   antigravity = wrapElectronBin {
     name = "antigravity";
     package = agyPkgs.antigravity;
+    bin = "antigravity-app";
   };
 
   antigravity-ide = wrapElectronBin {
