@@ -82,6 +82,8 @@
       url = "github:nix-community/nixGL";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Mesa 25.0 for Chrome on the AMD dGPU (see homes/elel-yak/modules/desktop.nix).
+    nixpkgs-mesa-amd.url = "github:NixOS/nixpkgs/nixos-25.05";
   };
   
   outputs = { self, nixpkgs, catppuccin, lanzaboote, home-manager, stylix, zen-browser, sops-nix, nixos-catppuccin-plymouth, nur, winapps, nixos-hardware, antigravity, codex-desktop-linux, nix-index-database, nixgl, ... }@inputs: let
