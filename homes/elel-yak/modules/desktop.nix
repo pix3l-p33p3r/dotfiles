@@ -1,6 +1,14 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, inputs, ... }:
 let
   home = config.home.homeDirectory;
+
+  # Chrome renders on the AMD RX 6500 through this nixGL. Mesa 26 radeonsi and
+  # RADV refuse the cluster's 5.15 kernel (amdgpu DRM 3.42) and fall back to
+  # llvmpipe, so it uses Mesa 25.0 from nixos-25.05. Old Mesa loads fine into
+  # the newer Chrome process; do not swap nixGLIntel for it globally.
+  pkgsMesaAmd = import inputs.nixpkgs-mesa-amd { inherit (pkgs.stdenv.hostPlatform) system; };
+  nixGLAmd = (import inputs.nixgl { pkgs = pkgsMesaAmd; enable32bits = false; }).nixGLIntel;
+  mesaAmd = pkgsMesaAmd.mesa;
 
   # IMPORTANT (do not regress): the Chrome wrapper + .desktop files MUST end up
   # as REAL files under ~/.local, NOT as home.file symlinks. home.file points
@@ -30,15 +38,17 @@ let
       --enable-zero-copy
       --enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,VaapiIgnoreDriverChecks
     )
-    # nixGLIntel supplies Nix Mesa for OpenGL. Its LIBVA path lists Mesa's
+    # Render on the AMD RX 6500 instead of the Intel iGPU (PRIME offload).
+    export DRI_PRIME=1
+    # nixGLAmd supplies Nix Mesa 25.0 for OpenGL. Its LIBVA path lists Mesa's
     # radeonsi driver first, so Chrome opens the AMD decoder and vaInitialize
     # fails. Force the 64-bit Intel iHD 26.3.5 directory: H.264, VP9, HEVC, AV1.
     # Do not prepend /usr/lib or Ubuntu libc wins and Chrome aborts.
     if [[ -n "''${NIX_USER_CHROOT:-}" && -x "$bin" ]]; then
       ihd_dri="${pkgs.intel-media-driver}/lib/dri"
-      icd_dir="${pkgs.mesa}/share/vulkan/icd.d"
+      icd_dir="${mesaAmd}/share/vulkan/icd.d"
       vk_icds="$icd_dir/radeon_icd.x86_64.json:$icd_dir/intel_icd.x86_64.json"
-      exec "$HOME/.nix-profile/bin/nixGLIntel" \
+      exec "${nixGLAmd}/bin/nixGLIntel" \
         /usr/bin/env LIBVA_DRIVER_NAME=iHD LIBVA_DRIVERS_PATH="$ihd_dri" \
         VK_DRIVER_FILES="$vk_icds" VK_ICD_FILENAMES="$vk_icds" \
         "$bin" "''${flags[@]}" "$@"
