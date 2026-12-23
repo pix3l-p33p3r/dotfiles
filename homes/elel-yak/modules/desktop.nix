@@ -1,6 +1,16 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, inputs, ... }:
 let
   home = config.home.homeDirectory;
+
+  # Chrome renders on the AMD RX 6500 through this nixGL. Mesa 26 radeonsi and
+  # RADV refuse the cluster's 5.15 kernel (amdgpu DRM 3.42) and fall back to
+  # llvmpipe, so it uses Mesa 25.0 from nixos-25.05. Old Mesa loads fine into
+  # the newer Chrome process; do not swap nixGLIntel for it globally.
+  # Intel stays available: google-chrome falls back to nixGLIntel when the AMD
+  # PCI device or this wrapper is missing, and google-chrome-intel forces Intel.
+  pkgsMesaAmd = import inputs.nixpkgs-mesa-amd { inherit (pkgs.stdenv.hostPlatform) system; };
+  nixGLAmd = (import inputs.nixgl { pkgs = pkgsMesaAmd; enable32bits = false; }).nixGLIntel;
+  mesaAmd = pkgsMesaAmd.mesa;
 
   # IMPORTANT (do not regress): the Chrome wrapper + .desktop files MUST end up
   # as REAL files under ~/.local, NOT as home.file symlinks. home.file points
@@ -22,26 +32,46 @@ let
     # ~/.local/bin in PATH and recurses until unshare fails with ENOSPC.
     bin="$HOME/.nix-profile/bin/google-chrome-stable"
     # GPU on. --no-sandbox stays: nix-user-chroot has no setuid chrome sandbox.
-    # Vaapi* turns on Intel/AMD video decode. Drop these two lines if a window stays black.
     flags=(
       --no-sandbox
       --ignore-gpu-blocklist
       --enable-gpu-rasterization
+    )
+    # Intel iHD decode + zero-copy stay on the Intel path only. The RX 6500 has
+    # no decode engine, so VA-API frames decoded on Intel cannot be imported
+    # into AMD GL (black/garbled video, GPU process restarts).
+    intel_flags=(
       --enable-zero-copy
       --enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,VaapiIgnoreDriverChecks
     )
+    # Default GPU is AMD (CHROME_GPU=intel or google-chrome-intel forces Intel).
     # nixGLIntel supplies Nix Mesa for OpenGL. Its LIBVA path lists Mesa's
     # radeonsi driver first, so Chrome opens the AMD decoder and vaInitialize
     # fails. Force the 64-bit Intel iHD 26.3.5 directory: H.264, VP9, HEVC, AV1.
     # Do not prepend /usr/lib or Ubuntu libc wins and Chrome aborts.
     if [[ -n "''${NIX_USER_CHROOT:-}" && -x "$bin" ]]; then
       ihd_dri="${pkgs.intel-media-driver}/lib/dri"
-      icd_dir="${pkgs.mesa}/share/vulkan/icd.d"
+      icd_dir="${mesaAmd}/share/vulkan/icd.d"
       vk_icds="$icd_dir/radeon_icd.x86_64.json:$icd_dir/intel_icd.x86_64.json"
-      exec "$HOME/.nix-profile/bin/nixGLIntel" \
+      nixgl_amd="${nixGLAmd}/bin/nixGLIntel"
+      nixgl_intel="$HOME/.nix-profile/bin/nixGLIntel"
+      gpu="''${CHROME_GPU:-amd}"
+      amd_present=0
+      for d in /sys/bus/pci/devices/*; do
+        [[ -r "$d/vendor" ]] || continue
+        [[ "$(<"$d/vendor")" == "0x1002" ]] && amd_present=1 && break
+      done
+      if [[ "$gpu" != "intel" && "$amd_present" == 1 && -x "$nixgl_amd" ]]; then
+        export DRI_PRIME=1
+        exec "$nixgl_amd" \
+          /usr/bin/env VK_DRIVER_FILES="$vk_icds" VK_ICD_FILENAMES="$vk_icds" \
+          "$bin" "''${flags[@]}" "$@"
+      fi
+      unset DRI_PRIME
+      exec "$nixgl_intel" \
         /usr/bin/env LIBVA_DRIVER_NAME=iHD LIBVA_DRIVERS_PATH="$ihd_dri" \
         VK_DRIVER_FILES="$vk_icds" VK_ICD_FILENAMES="$vk_icds" \
-        "$bin" "''${flags[@]}" "$@"
+        "$bin" "''${flags[@]}" "''${intel_flags[@]}" "$@"
     fi
     # Re-enter only from outside: inside with a missing profile binary this
     # wrapper would call itself until exec fails with E2BIG.
@@ -81,6 +111,12 @@ let
     [Desktop Action new-private-window]
     Name=New Incognito Window
     Exec=${home}/.local/bin/google-chrome --incognito
+  '';
+
+  chromeIntelWrapper = pkgs.writeText "google-chrome-intel" ''
+    #!/usr/bin/env bash
+    export CHROME_GPU=intel
+    exec "$HOME/.local/bin/google-chrome" "$@"
   '';
 
   # Shadow the Ubuntu package id so the app grid uses Nix Chrome too (hidden).
@@ -141,6 +177,10 @@ in
     };
     ".local/bin/google-chrome-stable" = {
       source = chromeWrapper;
+      executable = true;
+    };
+    ".local/bin/google-chrome-intel" = {
+      source = chromeIntelWrapper;
       executable = true;
     };
     ".local/share/applications/google-chrome.desktop".source = chromeDesktop;
