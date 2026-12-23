@@ -30,6 +30,7 @@ let
       "--ro-bind ${watcher} ${ideModules}/@parcel/watcher"
     ];
   });
+  # Hub 2.42.0 ships antigravity-app. Flake 1559d33 wraps $out/bin/antigravity-app.
   # Same cluster flags as Chrome: no setuid sandbox, GPU on.
   # Do not pass ozone-platform-hint — Electron 39 rejects it as unknown.
   flags = [
@@ -49,9 +50,16 @@ let
       paths = [ package ];
       nativeBuildInputs = [ pkgs.makeWrapper ];
       postBuild = ''
-        wrapProgram "$out/bin/${bin}" \
+        wrapBin="$out/bin/${bin}"
+        if [ ! -e "$wrapBin" ] && [ -e "$out/bin/antigravity-app" ]; then
+          wrapBin="$out/bin/antigravity-app"
+        fi
+        wrapProgram "$wrapBin" \
           --set GSETTINGS_SCHEMA_DIR ${schemas} \
           ${lib.concatMapStringsSep " " (f: "--add-flags ${lib.escapeShellArg f}") flags}
+        if [ ! -e "$out/bin/${name}" ]; then
+          ln -s "$(basename "$wrapBin")" "$out/bin/${name}"
+        fi
       '';
     };
 in

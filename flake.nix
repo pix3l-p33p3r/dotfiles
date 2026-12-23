@@ -82,10 +82,14 @@
       url = "github:nix-community/nixGL";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Mesa 25.0 for Chrome on the AMD dGPU (see homes/elel-yak/modules/desktop.nix).
+    # Mesa 26.3 radeonsi/RADV reject this host's 5.15 kernel (amdgpu DRM 3.42).
+    nixpkgs-mesa-amd.url = "github:NixOS/nixpkgs/nixos-25.05";
   };
   
   outputs = { self, nixpkgs, catppuccin, lanzaboote, home-manager, stylix, zen-browser, sops-nix, nixos-catppuccin-plymouth, nur, winapps, nixos-hardware, antigravity, codex-desktop-linux, nix-index-database, nixgl, ... }@inputs: let
     system = "x86_64-linux";
+    aarch64 = "aarch64-linux";
     # Shared overlay list for NixOS and Home Manager. Keep empty unless a
     # local override is still ahead of the pinned nixos-unstable channel.
     overlays = [ ];
@@ -112,6 +116,17 @@
         sops-nix.nixosModules.sops
         lanzaboote.nixosModules.lanzaboote
         catppuccin.nixosModules.catppuccin
+      ];
+    };
+
+    # ===== Pixel Terminal AVF guest (aarch64) =====
+    nixosConfigurations.pixel-terminal = nixpkgs.lib.nixosSystem {
+      system = aarch64;
+      specialArgs = { inherit inputs self; };
+      modules = [
+        { nixpkgs.overlays = overlays; }
+        { nixpkgs.config = nixpkgsConfig; }
+        ./machines/pixel-terminal
       ];
     };
     
@@ -144,6 +159,17 @@
         nix-index-database.homeModules.nix-index
         { programs.nix-index-database.comma.enable = true; }
       ];
+    };
+
+    # Standalone HM for Pixel guest (also wired via NixOS HM module).
+    homeConfigurations.droid = home-manager.lib.homeManagerConfiguration {
+      pkgs = import nixpkgs {
+        system = aarch64;
+        config = nixpkgsConfig;
+        overlays = overlays;
+      };
+      extraSpecialArgs = { inherit inputs self; };
+      modules = [ ./homes/droid ];
     };
 
     # Project tools share the desktop's nixpkgs pin and load on demand.

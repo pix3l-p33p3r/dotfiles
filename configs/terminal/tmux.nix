@@ -7,7 +7,15 @@
     mouse = true;
     historyLimit = 100000;
     sensibleOnTop = true;
-    plugins = with pkgs.tmuxPlugins; [ catppuccin yank ];
+    plugins = with pkgs.tmuxPlugins; [
+      {
+        plugin = catppuccin;
+        extraConfig = ''
+          set -g @catppuccin_flavor "mocha"
+        '';
+      }
+      yank
+    ];
     extraConfig = ''
       # True color passthrough — Kitty sets TERM=xterm-kitty outside tmux;
       # these overrides tell tmux to forward 24-bit RGB sequences inward.

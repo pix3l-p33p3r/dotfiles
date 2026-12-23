@@ -1,0 +1,20 @@
+--- a/avf/default.nix
++++ b/avf/default.nix
+@@ -396,7 +396,7 @@
+       };
+ 
+       environment = {
+-        LIBGL_DRIVERS_PATH = "${pkgs.mesa.drivers}/lib/dri";
++        LIBGL_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
+         LD_LIBRARY_PATH = "/run/opengl-driver/lib";
+       };
+     };
+@@ -414,7 +414,7 @@
+     systemd.network.enable = true;
+     networking.useNetworkd = true;
+     networking.dhcpcd.enable = false;
+-    services.resolved.dnssec = "false";
++    services.resolved.settings.Resolve.DNSSEC = "no";
+     networking.useDHCP = true;
+     networking.firewall.enable = true; # default
+     networking.nftables.enable = true;
